@@ -14,9 +14,9 @@ const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
 export function DesktopShell() {
-  const session = useBankFileSession();
   const {
     bank,
+    patchEditor,
     dirty,
     disabled,
     operation,
@@ -29,7 +29,7 @@ export function DesktopShell() {
     cancelConfirmation,
     confirmDiscard,
     save,
-  } = session;
+  } = useBankFileSession();
 
   return (
     <AppShell className={styles.shell} header={header}>
@@ -101,7 +101,7 @@ export function DesktopShell() {
             ) : null}
           </div>
         ) : null}
-        <BankFilePanel session={session} />
+        <BankFilePanel editor={patchEditor} openFile={openFile} />
       </AppShell.Main>
       <Modal
         opened={confirmation !== null}

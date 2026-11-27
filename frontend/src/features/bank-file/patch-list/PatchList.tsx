@@ -8,10 +8,7 @@ import {
 } from 'react';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { TextInput, UnstyledButton } from '@mantine/core';
-import type {
-  PatchEdit,
-  PatchRow,
-} from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import type { PatchRow } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import styles from './PatchList.module.css';
 
 const searchIcon = <MagnifyingGlassIcon className={styles.searchIcon} size={16} aria-hidden />;
@@ -27,12 +24,12 @@ export function patchName(patch: PatchRow) {
 type Props = {
   patches: PatchRow[];
   selected: number | null;
-  edits: Partial<Record<number, PatchEdit>>;
+  isPatchDirty: (memory: number) => boolean;
   onSelect: (memory: number) => void;
   disabled: boolean;
 };
 
-export function PatchList({ patches, selected, edits, onSelect, disabled }: Props) {
+export function PatchList({ patches, selected, isPatchDirty, onSelect, disabled }: Props) {
   const [query, setQuery] = useState('');
   const search = query.trim().toLowerCase();
   const matches = useMemo(
@@ -95,7 +92,7 @@ export function PatchList({ patches, selected, edits, onSelect, disabled }: Prop
       />
       <div className={styles.patchRows}>
         {matches.map((patch, position) => {
-          const dirty = Boolean(edits[patch.memory]);
+          const dirty = isPatchDirty(patch.memory);
           return (
             <UnstyledButton
               key={patch.memory}

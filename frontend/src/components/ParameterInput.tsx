@@ -108,7 +108,7 @@ export function ParameterInput({ label, value, max, onChange, disabled, controlS
           <Knob label={label} value={value} max={max} onChange={onChange} disabled={disabled} />
         ) : (
           <Slider
-            aria-label={label}
+            thumbLabel={label}
             value={value}
             min={0}
             max={max}

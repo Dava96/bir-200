@@ -1,0 +1,52 @@
+import type {
+  PatchEdit,
+  PatchView,
+} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+
+type PatchSections = Omit<PatchEdit, 'memory'>;
+export type PatchSection = keyof PatchSections;
+export type PatchDrafts = Partial<Record<number, PatchEdit>>;
+export type PatchDetails = { view: PatchView } | { error: string };
+export type PatchDetailsByMemory = Partial<Record<number, PatchDetails>>;
+
+const emptySections: PatchSections = { amp: null, cab: null };
+
+export function updatePatchDraft<Section extends PatchSection>(
+  drafts: PatchDrafts,
+  memory: number,
+  original: PatchView,
+  section: Section,
+  value: NonNullable<PatchSections[Section]>
+): PatchDrafts {
+  const { memory: _, ...sections } = drafts[memory] ?? { memory, ...emptySections };
+  const changed = JSON.stringify(value) !== JSON.stringify(original[section]);
+  const edited = { ...sections, [section]: changed ? value : null };
+  const next = { ...drafts };
+
+  if (Object.values(edited).some((settings) => settings !== null)) {
+    next[memory] = { memory, ...edited };
+  } else {
+    delete next[memory];
+  }
+  return next;
+}
+
+export function applyPatchDraft(original: PatchView, draft: PatchEdit): PatchView {
+  const { memory: _, ...sections } = draft;
+  const edited = Object.entries(sections).filter(([, settings]) => settings !== null);
+  return { ...original, ...Object.fromEntries(edited) };
+}
+
+export function commitPatchEdits(
+  details: PatchDetailsByMemory,
+  edits: PatchEdit[]
+): PatchDetailsByMemory {
+  const next = { ...details };
+  for (const edit of edits) {
+    const previous = next[edit.memory];
+    if (previous && 'view' in previous) {
+      next[edit.memory] = { view: applyPatchDraft(previous.view, edit) };
+    }
+  }
+  return next;
+}

@@ -53,6 +53,24 @@ func testSession(t *testing.T) (*session, []byte) {
 	return &session{path: path, file: file, contents: original}, original
 }
 
+func TestReadPatchReportsUnsupportedCabinetLink(t *testing.T) {
+	s, _ := testSession(t)
+	const unsupportedLink = "02"
+	s.file.UserPatch[0][cabinet.Key][0] = unsupportedLink
+
+	patch, err := s.file.Patch(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := readPatch(patch)
+	if view.Cab != nil || !strings.Contains(view.CabError, "unknown A/B link value") {
+		t.Fatalf("expected cabinet link error, got %v, %q", view.Cab, view.CabError)
+	}
+	if view.Amp == nil || view.AmpError != "" {
+		t.Fatalf("expected amplifier to remain available, got %v, %q", view.Amp, view.AmpError)
+	}
+}
+
 func TestSaveRetainsTheSessionOpeningSnapshot(t *testing.T) {
 	s, original := testSession(t)
 	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}

@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Events } from '@wailsio/runtime';
+import { BankfileCloseRequested } from '../../../bindings/events';
 import {
   Service,
   type PatchEdit,
   type PatchView,
   type Summary,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import {
+  applyPatchDraft,
+  commitPatchEdits,
+  type PatchDetails,
+  type PatchDetailsByMemory,
+  type PatchDrafts,
+  type PatchSection,
+  updatePatchDraft,
+} from './patchEdits';
 
 type Source = 'file' | 'recovery';
 type Confirmation = Source | 'close';
 type Operation = Source | 'save';
-type Drafts = Partial<Record<number, PatchEdit>>;
-type PatchDetails = { view: PatchView } | { error: string };
 
 const emptyPatches: NonNullable<Summary['patches']> = [];
 
@@ -22,8 +30,8 @@ function errorMessage(cause: unknown) {
 export function useBankFileSession() {
   const [bank, setBank] = useState<Summary | null>(null);
   const [memory, setMemory] = useState<number | null>(null);
-  const [details, setDetails] = useState<Partial<Record<number, PatchDetails>>>({});
-  const [drafts, setDrafts] = useState<Drafts>({});
+  const [details, setDetails] = useState<PatchDetailsByMemory>({});
+  const [drafts, setDrafts] = useState<PatchDrafts>({});
   const [operation, setOperation] = useState<Operation | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [error, setError] = useState('');
@@ -31,7 +39,7 @@ export function useBankFileSession() {
   const [recoveryPath, setRecoveryPath] = useState('');
   const generation = useRef(0);
   const loadingPatches = useRef(new Set<number>());
-  const currentDrafts = useRef<Drafts>({});
+  const currentDrafts = useRef<PatchDrafts>({});
   const operationInProgress = useRef(false);
   const closeAfterOperation = useRef(false);
   const closing = useRef(false);
@@ -41,8 +49,7 @@ export function useBankFileSession() {
   const detail = memory !== null ? details[memory] : undefined;
   const original = detail && 'view' in detail ? detail.view : null;
   const draft = memory !== null ? drafts[memory] : undefined;
-  const amp = draft?.amp ?? original?.amp;
-  const cab = draft?.cab ?? original?.cab;
+  const view = original && draft ? applyPatchDraft(original, draft) : original;
   const dirty = Object.keys(drafts).length > 0;
   const disabled = Boolean(operation || bank?.readOnly);
 
@@ -67,7 +74,7 @@ export function useBankFileSession() {
     }
   }, [closeApp]);
 
-  useEffect(() => Events.On('bankfile:close-requested', requestClose), [requestClose]);
+  useEffect(() => Events.On(BankfileCloseRequested, requestClose), [requestClose]);
 
   const finishOperation = useCallback(() => {
     operationInProgress.current = false;
@@ -78,7 +85,7 @@ export function useBankFileSession() {
     }
   }, [requestClose]);
 
-  const updateDrafts = useCallback((next: Drafts) => {
+  const updateDrafts = useCallback((next: PatchDrafts) => {
     currentDrafts.current = next;
     setDrafts(next);
   }, []);
@@ -176,7 +183,7 @@ export function useBankFileSession() {
   }, [closeApp, confirmation, open]);
 
   const edit = useCallback(
-    <Section extends 'amp' | 'cab'>(section: Section, value: NonNullable<PatchView[Section]>) => {
+    <Section extends PatchSection>(section: Section, value: NonNullable<PatchEdit[Section]>) => {
       if (
         memory === null ||
         original === null ||
@@ -187,22 +194,13 @@ export function useBankFileSession() {
         return;
       }
       setSaved(false);
-      const changed = JSON.stringify(value) !== JSON.stringify(original[section]);
-      const current = currentDrafts.current;
-      const existing = current[memory] ?? { memory, amp: null, cab: null };
-      const entry = { ...existing, [section]: changed ? value : null };
-      const next = { ...current };
-      if (entry.amp || entry.cab) {
-        next[memory] = entry;
-      } else {
-        delete next[memory];
-      }
-      updateDrafts(next);
+      updateDrafts(updatePatchDraft(currentDrafts.current, memory, original, section, value));
     },
     [memory, original, disabled, updateDrafts]
   );
   const editAmp = useCallback((value: NonNullable<PatchView['amp']>) => edit('amp', value), [edit]);
   const editCab = useCallback((value: NonNullable<PatchView['cab']>) => edit('cab', value), [edit]);
+  const isPatchDirty = useCallback((number: number) => Boolean(drafts[number]), [drafts]);
 
   const save = useCallback(async () => {
     const edits = Object.values(currentDrafts.current).filter((entry): entry is PatchEdit =>
@@ -221,23 +219,7 @@ export function useBankFileSession() {
         setError(result.failure);
         return;
       }
-      setDetails((current) => {
-        const next = { ...current };
-        for (const change of edits) {
-          const previous = current[change.memory];
-          if (!previous || !('view' in previous)) {
-            continue;
-          }
-          next[change.memory] = {
-            view: {
-              ...previous.view,
-              amp: change.amp ?? previous.view.amp,
-              cab: change.cab ?? previous.view.cab,
-            },
-          };
-        }
-        return next;
-      });
+      setDetails((current) => commitPatchEdits(current, edits));
       updateDrafts({});
       setSaved(true);
     } catch (cause) {
@@ -249,15 +231,33 @@ export function useBankFileSession() {
 
   return {
     bank,
-    patches,
-    memory,
-    selected,
-    detail,
-    original,
-    draft,
-    amp,
-    cab,
-    drafts,
+    patchEditor: {
+      backupPath: bank?.path,
+      options: bank && {
+        ampModels: bank.ampModels,
+        gainModes: bank.gainModes,
+        gainMax: bank.gainMax,
+        ampLevelMax: bank.ampLevelMax,
+        cabOptions: bank.cabOptions,
+        cabLevelMax: bank.cabLevelMax,
+      },
+      patches,
+      selected,
+      loadingPatch: !detail,
+      patchError: detail && 'error' in detail ? detail.error : null,
+      view,
+      dirty: Boolean(draft),
+      ampDirty: Boolean(draft?.amp),
+      cabDirty: Boolean(draft?.cab),
+      pending: operation !== null,
+      opening: operation === 'file',
+      disabled,
+      isPatchDirty,
+      selectPatch,
+      retryPatch,
+      editAmp,
+      editCab,
+    },
     dirty,
     disabled,
     operation,
@@ -265,14 +265,10 @@ export function useBankFileSession() {
     saved,
     recoveryPath,
     confirmation,
-    selectPatch,
-    retryPatch,
     openFile,
     openRecovery,
     cancelConfirmation,
     confirmDiscard,
-    editAmp,
-    editCab,
     save,
   };
 }

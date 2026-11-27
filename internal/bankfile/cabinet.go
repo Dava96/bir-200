@@ -24,6 +24,9 @@ type CabOption struct {
 }
 
 func readCab(block *cabinet.Block) (*CabSettings, error) {
+	if _, err := block.Linked(); err != nil {
+		return nil, err
+	}
 	a, err := readCabChannel(block, cabinet.A)
 	if err != nil {
 		return nil, err
