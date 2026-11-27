@@ -4,9 +4,10 @@ import type {
   AmpOption,
   AmpSettings,
   GainModeOption,
-} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
-import { useDisplayPreferences } from '../../app/displayPreferences';
-import { ParameterInput } from '../../components/ParameterInput';
+} from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import { useDisplayPreferences } from '../../../app/displayPreferences';
+import { ParameterInput } from '../../../components/ParameterInput';
+import styles from './AmpEditor.module.css';
 
 const mainParameters = [
   { key: 'gain', label: 'Gain' },
@@ -56,9 +57,9 @@ export function AmpEditor({
     }
   }
   return (
-    <section className="edit-section" aria-labelledby="amplifier-title">
+    <section className={styles.editSection} aria-labelledby="amplifier-title">
       <h3 id="amplifier-title">Amplifier</h3>
-      <div className="inline-control amp-model">
+      <div className={`${styles.inlineControl} ${styles.ampModel}`}>
         <label htmlFor="amp-model">Amp model</label>
         <Select
           id="amp-model"
@@ -69,7 +70,7 @@ export function AmpEditor({
           onChange={changeModel}
         />
       </div>
-      <div className="parameter-grid two-columns">
+      <div className={`${styles.parameterGrid} ${styles.twoColumns}`}>
         {mainParameters.map(({ key, label }) => (
           <ParameterInput
             key={key}
@@ -82,7 +83,7 @@ export function AmpEditor({
           />
         ))}
       </div>
-      <div className="parameter-grid three-columns">
+      <div className={`${styles.parameterGrid} ${styles.threeColumns}`}>
         {toneParameters.map(({ key, label }) => (
           <ParameterInput
             key={key}
@@ -95,8 +96,8 @@ export function AmpEditor({
           />
         ))}
       </div>
-      <div className="amp-detail">
-        <div className="inline-control">
+      <div className={styles.ampDetail}>
+        <div className={styles.inlineControl}>
           <span id="gain-mode-label">Gain mode</span>
           <SegmentedControl
             aria-labelledby="gain-mode-label"
@@ -106,7 +107,7 @@ export function AmpEditor({
             onChange={(value) => changeField('gainMode', Number(value))}
           />
         </div>
-        <div className="solo-settings">
+        <div className={styles.soloSettings}>
           <Switch
             label="Solo"
             labelPosition="left"

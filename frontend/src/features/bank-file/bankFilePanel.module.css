@@ -1,0 +1,145 @@
+.workspaceBody {
+  display: grid;
+  grid-template-columns: clamp(175px, 25vw, 284px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.workspaceEditor {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.patchHeading {
+  display: flex;
+  min-height: 72px;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin: 0 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--editor-strong-line);
+}
+
+.memoryNumber {
+  font-family: var(--editor-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.unsavedStatus {
+  flex: none;
+  padding-left: 15px;
+  border-left: 1px solid var(--editor-line);
+  color: var(--editor-accent);
+  font-size: 13px;
+}
+
+.editorTabs {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.editorScroll {
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow-y: auto;
+}
+
+.editorDock {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 12px;
+  border-top: 1px solid var(--editor-strong-line);
+  background: var(--editor-toolbar);
+}
+
+.editorTab {
+  min-width: 78px;
+  min-height: 49px;
+  color: var(--editor-muted);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.dirtyMark {
+  color: var(--editor-accent);
+  font-weight: 800;
+}
+
+.emptyEditor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px clamp(24px, 8vw, 100px);
+}
+
+.patchHeading h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(19px, 2.7vw, 30px);
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+}
+
+.patchHeading .memoryNumber {
+  margin-right: 5px;
+}
+
+.editorDock [role='tablist']::before {
+  display: none;
+}
+
+.editorTab[data-active] {
+  color: var(--editor-text);
+}
+
+.emptyEditor h2 {
+  font-size: clamp(22px, 3vw, 34px);
+  letter-spacing: -0.035em;
+}
+
+.emptyEditor p {
+  color: var(--editor-muted);
+}
+
+.emptyEditor button {
+  margin-top: 6px;
+}
+
+@media (max-width: 800px) {
+  .patchHeading {
+    gap: 10px;
+    margin-inline: 16px;
+  }
+
+  .unsavedStatus {
+    padding-left: 10px;
+  }
+
+  .editorScroll {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 590px) {
+  .workspaceBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(110px, 28%) minmax(0, 1fr);
+  }
+
+  .patchHeading {
+    min-height: 49px;
+  }
+}

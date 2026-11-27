@@ -1,0 +1,47 @@
+.editSection {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(17px, 3vh, 29px);
+}
+
+.inlineControl {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.parameterGrid {
+  display: grid;
+  gap: 16px clamp(16px, 3.4vw, 42px);
+}
+
+.twoColumns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cabSelect {
+  max-width: 620px;
+}
+
+.cabChannels {
+  align-self: flex-start;
+  min-width: 128px;
+}
+
+.editSection h3 {
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+
+.inlineControl > :is(label, span) {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.editSection input:disabled {
+  color: var(--editor-muted);
+  opacity: 1;
+  -webkit-text-fill-color: var(--editor-muted);
+}

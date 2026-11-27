@@ -4,9 +4,10 @@ import type {
   CabOption,
   CabChannel,
   CabSettings,
-} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
-import { useDisplayPreferences } from '../../app/displayPreferences';
-import { ParameterInput } from '../../components/ParameterInput';
+} from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import { useDisplayPreferences } from '../../../app/displayPreferences';
+import { ParameterInput } from '../../../components/ParameterInput';
+import styles from './CabEditor.module.css';
 
 const channels = [
   { value: 'a', label: 'A' },
@@ -63,16 +64,16 @@ export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props)
     }
   }
   return (
-    <section className="edit-section" aria-labelledby="cabinet-title">
+    <section className={styles.editSection} aria-labelledby="cabinet-title">
       <h3 id="cabinet-title">Cabinet</h3>
       <SegmentedControl
-        className="cab-channels"
+        className={styles.cabChannels}
         aria-label="Cabinet channel"
         data={channels}
         value={channel}
         onChange={(value) => setChannel(value === 'b' ? 'b' : 'a')}
       />
-      <div className="inline-control cab-select">
+      <div className={`${styles.inlineControl} ${styles.cabSelect}`}>
         <label htmlFor="cab-selection">Cabinet / IR</label>
         <Select
           id="cab-selection"
@@ -86,7 +87,7 @@ export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props)
           onChange={changeSelection}
         />
       </div>
-      <div className="parameter-grid two-columns">
+      <div className={`${styles.parameterGrid} ${styles.twoColumns}`}>
         <ParameterInput
           label="Mic level"
           value={settings.micLevel}

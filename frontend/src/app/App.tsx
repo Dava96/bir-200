@@ -1,5 +1,5 @@
-import { BankFilePanel } from '../features/bank-file/BankFilePanel';
+import { DesktopShell } from './DesktopShell';
 
 export function App() {
-  return <BankFilePanel />;
+  return <DesktopShell />;
 }

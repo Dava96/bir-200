@@ -11,9 +11,10 @@ import { TextInput, UnstyledButton } from '@mantine/core';
 import type {
   PatchEdit,
   PatchRow,
-} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+} from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import styles from './PatchList.module.css';
 
-const searchIcon = <MagnifyingGlassIcon className="search-icon" size={16} aria-hidden />;
+const searchIcon = <MagnifyingGlassIcon className={styles.searchIcon} size={16} aria-hidden />;
 
 export function memoryLabel(memory: number) {
   return String(memory).padStart(3, '0');
@@ -77,13 +78,13 @@ export function PatchList({ patches, selected, edits, onSelect, disabled }: Prop
   );
 
   return (
-    <aside className="patch-list" aria-label="Patches">
-      <div className="patch-list-heading">
+    <aside className={styles.patchList} aria-label="Patches">
+      <div className={styles.patchListHeading}>
         <h2>Patches</h2>
         <span>{patches.length}</span>
       </div>
       <TextInput
-        className="patch-search"
+        className={styles.patchSearch}
         aria-label="Search patches"
         placeholder="Search patches…"
         leftSection={searchIcon}
@@ -92,13 +93,13 @@ export function PatchList({ patches, selected, edits, onSelect, disabled }: Prop
         disabled={patches.length === 0}
         onChange={changeQuery}
       />
-      <div className="patch-rows">
+      <div className={styles.patchRows}>
         {matches.map((patch, position) => {
           const dirty = Boolean(edits[patch.memory]);
           return (
             <UnstyledButton
               key={patch.memory}
-              className="patch-row"
+              className={styles.patchRow}
               data-memory={patch.memory}
               data-position={position}
               aria-current={patch.memory === selected ? 'true' : undefined}
@@ -108,19 +109,21 @@ export function PatchList({ patches, selected, edits, onSelect, disabled }: Prop
               onKeyDown={keyboardSelect}
               onClick={clickPatch}
             >
-              <span className="memory-number">{memoryLabel(patch.memory)}</span>
-              <span className="patch-name" title={patchName(patch)}>
+              <span className={styles.memoryNumber}>{memoryLabel(patch.memory)}</span>
+              <span className={styles.patchName} title={patchName(patch)}>
                 {patchName(patch)}
               </span>
               {dirty ? (
-                <span className="dirty-mark" aria-hidden>
+                <span className={styles.dirtyMark} aria-hidden>
                   *
                 </span>
               ) : null}
             </UnstyledButton>
           );
         })}
-        {matches.length === 0 && search ? <p className="no-matches">No matching patches.</p> : null}
+        {matches.length === 0 && search ? (
+          <p className={styles.noMatches}>No matching patches.</p>
+        ) : null}
       </div>
     </aside>
   );

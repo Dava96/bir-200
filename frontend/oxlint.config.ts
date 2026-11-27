@@ -14,7 +14,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ['src/features/bank-file/{AmpEditor,CabEditor}.tsx'],
+      files: ['src/features/bank-file/{amp/AmpEditor,cabinet/CabEditor}.tsx'],
       rules: { 'react-perf/jsx-no-new-function-as-prop': 'off' },
     },
   ],
