@@ -103,7 +103,6 @@ func TestSaveRejectsInvalidEditsWithoutWriting(t *testing.T) {
 func TestServiceOpensRecoveryCopyReadOnly(t *testing.T) {
 	s, original := testSession(t)
 	editor := &Service{current: s}
-	editor.SetDirty(true)
 	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
 	result, err := editor.Save(edits)
 	if err != nil || result.Failure != "" {
@@ -113,15 +112,16 @@ func TestServiceOpensRecoveryCopyReadOnly(t *testing.T) {
 		!bytes.Equal(readTestFile(t, result.RecoveryPath), original) {
 		t.Fatal("the recovery copy should contain the opening bytes beside the edited file")
 	}
-	if editor.dirty.Load() {
-		t.Fatal("successful save left the editor dirty")
-	}
 	saved := readTestFile(t, s.path)
 	recovered, err := editor.OpenRecovery()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !recovered.ReadOnly || recovered.Path != result.RecoveryPath {
+	resolvedRecoveryPath, err := filepath.EvalSymlinks(result.RecoveryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recovered.ReadOnly || recovered.Path != resolvedRecoveryPath {
 		t.Fatalf("unexpected recovery session: %s, read-only=%t", recovered.Path, recovered.ReadOnly)
 	}
 	view, err := editor.Patch(1)
@@ -137,10 +137,9 @@ func TestServiceOpensRecoveryCopyReadOnly(t *testing.T) {
 	}
 }
 
-func TestServiceSavePreservesExternalChangesAndKeepsEditsDirty(t *testing.T) {
+func TestServiceSavePreservesExternalChanges(t *testing.T) {
 	s, original := testSession(t)
 	editor := &Service{current: s}
-	editor.SetDirty(true)
 	external := append(bytes.Clone(original), '\n')
 	const filePermissions = 0600
 	if err := os.WriteFile(s.path, external, filePermissions); err != nil {
@@ -150,11 +149,33 @@ func TestServiceSavePreservesExternalChangesAndKeepsEditsDirty(t *testing.T) {
 	if err != nil || !strings.Contains(result.Failure, "Reopen it before saving") {
 		t.Fatalf("expected a reopen message after an external change: %v, %s", err, result.Failure)
 	}
-	if result.RecoveryPath != "" || !editor.dirty.Load() {
-		t.Fatal("the rejected save should keep edits dirty and leave the recovery path empty")
+	if result.RecoveryPath != "" {
+		t.Fatal("the rejected save should leave the recovery path empty")
 	}
 	if !bytes.Equal(readTestFile(t, s.path), external) {
 		t.Fatal("the rejected save overwrote an external change")
+	}
+}
+
+func TestOpeningBackupRequiresCloseApproval(t *testing.T) {
+	s, _ := testSession(t)
+	editor := &Service{}
+	if CloseNeedsApproval(editor) {
+		t.Fatal("empty editor should close without approval")
+	}
+	if _, err := editor.open(s.path, false); err != nil {
+		t.Fatal(err)
+	}
+	if !CloseNeedsApproval(editor) {
+		t.Fatal("the renderer must approve closing after opening a backup")
+	}
+	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
+	result, err := editor.Save(edits)
+	if err != nil || result.Failure != "" {
+		t.Fatalf("save failed: %v, %s", err, result.Failure)
+	}
+	if !CloseNeedsApproval(editor) {
+		t.Fatal("saving must keep the close guard active for later edits")
 	}
 }
 

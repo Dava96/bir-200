@@ -12,5 +12,11 @@ export default defineConfig({
     'react-perf/jsx-no-new-function-as-prop': 'warn',
     'react-perf/jsx-no-new-object-as-prop': 'warn',
   },
+  overrides: [
+    {
+      files: ['src/features/bank-file/{AmpEditor,CabEditor}.tsx'],
+      rules: { 'react-perf/jsx-no-new-function-as-prop': 'off' },
+    },
+  ],
   ignorePatterns: ['bindings/**', 'dist/**'],
 });

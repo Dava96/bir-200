@@ -1,203 +1,53 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { SpeakerHifiIcon } from '@phosphor-icons/react/dist/csr/SpeakerHifi';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
 import { Alert, Button, Loader, Modal, Popover, Tabs } from '@mantine/core';
-import {
-  Service,
-  type PatchEdit,
-  type PatchView,
-  type Summary,
-} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { DisplaySettings } from '../display/DisplaySettings';
 import { AmpEditor } from './AmpEditor';
 import { CabEditor } from './CabEditor';
 import { memoryLabel, patchName, PatchList } from './PatchList';
+import { useBankFileSession } from './useBankFileSession';
 import './editor.css';
 
-type Source = 'file' | 'recovery';
-type Operation = Source | 'save';
-type Drafts = Partial<Record<number, PatchEdit>>;
-type PatchDetails = { view: PatchView } | { error: string };
-
-const emptyPatches: NonNullable<Summary['patches']> = [];
 const tabClasses = { tab: 'editor-tab' };
+const confirmationTransition = { exitDuration: 0 };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
 const ampIcon = <WaveformIcon size={15} aria-hidden />;
 const cabIcon = <SpeakerHifiIcon size={15} aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
 
-function errorMessage(cause: unknown) {
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
 export function BankFilePanel() {
-  const [bank, setBank] = useState<Summary | null>(null);
-  const [memory, setMemory] = useState<number | null>(null);
-  const [details, setDetails] = useState<Partial<Record<number, PatchDetails>>>({});
-  const [drafts, setDrafts] = useState<Drafts>({});
-  const [operation, setOperation] = useState<Operation | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState<Source | null>(null);
-  const [error, setError] = useState('');
-  const [saved, setSaved] = useState(false);
-  const [recoveryPath, setRecoveryPath] = useState('');
-  const generation = useRef(0);
-
-  const patches = bank?.patches ?? emptyPatches;
-  const selected = patches.find((patch) => patch.memory === memory);
-  const detail = memory !== null ? details[memory] : undefined;
-  const original = detail && 'view' in detail ? detail.view : null;
-  const draft = memory !== null ? drafts[memory] : undefined;
-  const amp = draft?.amp ?? original?.amp;
-  const cab = draft?.cab ?? original?.cab;
-  const dirty = Object.keys(drafts).length > 0;
-  const disabled = Boolean(operation || bank?.readOnly);
-
-  useEffect(() => {
-    if (bank) {
-      void Service.SetDirty(dirty).catch(() => {});
-    }
-  }, [bank, dirty]);
-
-  const loadPatch = useCallback(async (number: number) => {
-    const openedGeneration = generation.current;
-    let result: PatchDetails;
-    try {
-      const view = await Service.Patch(number);
-      result = view ? { view } : { error: 'The patch could not be read.' };
-    } catch (cause) {
-      result = { error: errorMessage(cause) };
-    }
-    if (generation.current === openedGeneration) {
-      setDetails((current) => (current[number] ? current : { ...current, [number]: result }));
-    }
-  }, []);
-
-  const selectPatch = useCallback(
-    (number: number) => {
-      setMemory(number);
-      if (!details[number]) {
-        void loadPatch(number);
-      }
-    },
-    [details, loadPatch]
-  );
-
-  const open = useCallback(
-    async (source: Source) => {
-      setConfirmOpen(null);
-      setOperation(source);
-      setError('');
-      try {
-        const opened = source === 'file' ? await Service.Open() : await Service.OpenRecovery();
-        if (!opened) {
-          return;
-        }
-        generation.current++;
-        setBank(opened);
-        setDrafts({});
-        setDetails({});
-        setSaved(false);
-        setRecoveryPath('');
-        const first = opened.patches?.[0]?.memory ?? null;
-        setMemory(first);
-        if (first !== null) {
-          void loadPatch(first);
-        }
-      } catch (cause) {
-        setError(errorMessage(cause));
-      } finally {
-        setOperation(null);
-      }
-    },
-    [loadPatch]
-  );
-
-  const requestOpen = useCallback(
-    (source: Source) => {
-      if (dirty) {
-        setConfirmOpen(source);
-      } else {
-        void open(source);
-      }
-    },
-    [dirty, open]
-  );
-  const openFile = useCallback(() => requestOpen('file'), [requestOpen]);
-  const openRecovery = useCallback(() => requestOpen('recovery'), [requestOpen]);
-  const cancelOpen = useCallback(() => setConfirmOpen(null), []);
-  const discardAndOpen = useCallback(() => {
-    if (confirmOpen) {
-      void open(confirmOpen);
-    }
-  }, [confirmOpen, open]);
-
-  const edit = useCallback(
-    (section: 'amp' | 'cab', value: PatchView['amp'] | PatchView['cab']) => {
-      if (memory === null || original === null || disabled) {
-        return;
-      }
-      setSaved(false);
-      setDrafts((current) => {
-        const changed = JSON.stringify(value) !== JSON.stringify(original[section]);
-        const existing = current[memory] ?? { memory, amp: null, cab: null };
-        const entry = { ...existing, [section]: changed ? value : null } as PatchEdit;
-        const next = { ...current };
-        if (entry.amp || entry.cab) {
-          next[memory] = entry;
-        } else {
-          delete next[memory];
-        }
-        return next;
-      });
-    },
-    [memory, original, disabled]
-  );
-  const editAmp = useCallback((value: NonNullable<PatchView['amp']>) => edit('amp', value), [edit]);
-  const editCab = useCallback((value: NonNullable<PatchView['cab']>) => edit('cab', value), [edit]);
-
-  const save = useCallback(async () => {
-    const edits = Object.values(drafts).filter((entry): entry is PatchEdit => Boolean(entry));
-    if (disabled || edits.length === 0) {
-      return;
-    }
-    setOperation('save');
-    setError('');
-    try {
-      const result = await Service.Save(edits);
-      setRecoveryPath(result.recoveryPath);
-      if (result.failure) {
-        setError(result.failure);
-        return;
-      }
-      setDetails((current) => {
-        const next = { ...current };
-        for (const change of edits) {
-          const previous = current[change.memory];
-          if (!previous || !('view' in previous)) {
-            continue;
-          }
-          next[change.memory] = {
-            view: {
-              ...previous.view,
-              amp: change.amp ?? previous.view.amp,
-              cab: change.cab ?? previous.view.cab,
-            },
-          };
-        }
-        return next;
-      });
-      setDrafts({});
-      setSaved(true);
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setOperation(null);
-    }
-  }, [drafts, disabled]);
+  const {
+    bank,
+    patches,
+    memory,
+    selected,
+    detail,
+    original,
+    draft,
+    amp,
+    cab,
+    drafts,
+    dirty,
+    disabled,
+    operation,
+    error,
+    saved,
+    recoveryPath,
+    confirmation,
+    selectPatch,
+    retryPatch,
+    openFile,
+    openRecovery,
+    cancelConfirmation,
+    confirmDiscard,
+    editAmp,
+    editCab,
+    save,
+  } = useBankFileSession();
 
   return (
     <div className="bank-workspace">
@@ -264,12 +114,28 @@ export function BankFilePanel() {
                   {detail && 'error' in detail ? (
                     <Alert color="red" role="alert">
                       {detail.error}
+                      <Button
+                        variant="subtle"
+                        size="xs"
+                        disabled={Boolean(operation)}
+                        onClick={retryPatch}
+                      >
+                        Retry patch
+                      </Button>
                     </Alert>
                   ) : null}
                   {!detail ? <Loader size="sm" aria-label="Loading patch" /> : null}
                   <Tabs.Panel value="amp">
                     {amp ? (
-                      <AmpEditor amp={amp} bank={bank} disabled={disabled} onChange={editAmp} />
+                      <AmpEditor
+                        amp={amp}
+                        ampModels={bank.ampModels}
+                        gainModeOptions={bank.gainModes}
+                        gainMax={bank.gainMax}
+                        levelMax={bank.ampLevelMax}
+                        disabled={disabled}
+                        onChange={editAmp}
+                      />
                     ) : null}
                     {original?.ampError ? (
                       <Alert color="red" role="alert">
@@ -279,7 +145,13 @@ export function BankFilePanel() {
                   </Tabs.Panel>
                   <Tabs.Panel value="cab">
                     {cab ? (
-                      <CabEditor cab={cab} bank={bank} disabled={disabled} onChange={editCab} />
+                      <CabEditor
+                        cab={cab}
+                        options={bank.cabOptions}
+                        levelMax={bank.cabLevelMax}
+                        disabled={disabled}
+                        onChange={editCab}
+                      />
                     ) : null}
                     {original?.cabError ? (
                       <Alert color="red" role="alert">
@@ -360,17 +232,23 @@ export function BankFilePanel() {
         </main>
       </div>
       <Modal
-        opened={confirmOpen !== null}
-        onClose={cancelOpen}
+        opened={confirmation !== null}
+        onClose={cancelConfirmation}
         title="Discard unsaved changes?"
+        transitionProps={confirmationTransition}
         centered
       >
-        <p>Opening another backup will discard the edits to {bank?.name}.</p>
+        <p>
+          {confirmation === 'close' ? 'Closing BIR-200' : 'Opening another backup'} will discard the
+          edits to {bank?.name}.
+        </p>
         <div className="confirm-actions">
-          <Button variant="default" data-autofocus onClick={cancelOpen}>
+          <Button variant="default" data-autofocus onClick={cancelConfirmation}>
             Keep editing
           </Button>
-          <Button onClick={discardAndOpen}>Discard changes</Button>
+          <Button onClick={confirmDiscard}>
+            {confirmation === 'close' ? 'Discard and close' : 'Discard changes'}
+          </Button>
         </div>
       </Modal>
     </div>

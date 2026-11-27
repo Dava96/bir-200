@@ -17,7 +17,16 @@ func main() {
 	const windowHeight = 740
 	const minWindowWidth = 680
 	const minWindowHeight = 460
+	const closeRequested = "bankfile:close-requested"
 	editor := &bankfile.Service{}
+	application.RegisterEvent[application.Void](closeRequested)
+	canClose := func() bool {
+		if !bankfile.CloseNeedsApproval(editor) {
+			return true
+		}
+		application.Get().Event.Emit(closeRequested)
+		return false
+	}
 	app := application.New(application.Options{
 		Name:        "BIR-200",
 		Description: "Desktop editor and patch librarian for the BOSS IR-200",
@@ -30,9 +39,7 @@ func main() {
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
-		ShouldQuit: func() bool {
-			return bankfile.ConfirmDiscard(editor, application.Get().Window.Current())
-		},
+		ShouldQuit: canClose,
 	})
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -44,7 +51,7 @@ func main() {
 		MinHeight: minWindowHeight,
 	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !bankfile.ConfirmDiscard(editor, window) {
+		if !canClose() {
 			event.Cancel()
 		}
 	})

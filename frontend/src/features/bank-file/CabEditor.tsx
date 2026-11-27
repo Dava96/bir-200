@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SegmentedControl, Select } from '@mantine/core';
 import type {
   CabOption,
+  CabChannel,
   CabSettings,
-  Summary,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { useDisplayPreferences } from '../../app/displayPreferences';
 import { ParameterInput } from '../../components/ParameterInput';
@@ -16,7 +16,8 @@ const emptyOptions: CabOption[] = [];
 
 type Props = {
   cab: CabSettings;
-  bank: Summary;
+  options: CabOption[] | null;
+  levelMax: number;
   disabled: boolean;
   onChange: (value: CabSettings) => void;
 };
@@ -40,38 +41,27 @@ function selectOptions(options: CabOption[], current: CabSettings['a']['selectio
   return data;
 }
 
-export function CabEditor({ cab, bank, disabled, onChange }: Props) {
+export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props) {
   const { controlStyle } = useDisplayPreferences();
   const [channel, setChannel] = useState<'a' | 'b'>('a');
   const settings = cab[channel];
-  const options = bank.cabOptions ?? emptyOptions;
-  const selection = options.find(({ value }) => value === settings.selection);
+  const available = options ?? emptyOptions;
+  const selection = available.find(({ value }) => value === settings.selection);
   const data = useMemo(
-    () => selectOptions(options, settings.selection),
-    [options, settings.selection]
+    () => selectOptions(available, settings.selection),
+    [available, settings.selection]
   );
-  const changeChannel = useCallback((value: string) => setChannel(value === 'b' ? 'b' : 'a'), []);
-  const changeSelection = useCallback(
-    (value: string | null) => {
-      const next = options.find((option) => String(option.value) === value);
-      if (next) {
-        onChange({ ...cab, [channel]: { ...settings, selection: next.value } });
-      }
-    },
-    [cab, channel, onChange, options, settings]
-  );
-  const changeMicLevel = useCallback(
-    (micLevel: number) => {
-      onChange({ ...cab, [channel]: { ...settings, micLevel } });
-    },
-    [cab, channel, onChange, settings]
-  );
-  const changeDirectMix = useCallback(
-    (directMix: number) => {
-      onChange({ ...cab, [channel]: { ...settings, directMix } });
-    },
-    [cab, channel, onChange, settings]
-  );
+
+  function changeChannelSettings(update: Partial<CabChannel>) {
+    onChange({ ...cab, [channel]: { ...settings, ...update } });
+  }
+
+  function changeSelection(value: string | null) {
+    const next = available.find((option) => String(option.value) === value);
+    if (next) {
+      changeChannelSettings({ selection: next.value });
+    }
+  }
   return (
     <section className="edit-section" aria-labelledby="cabinet-title">
       <h3 id="cabinet-title">Cabinet</h3>
@@ -80,7 +70,7 @@ export function CabEditor({ cab, bank, disabled, onChange }: Props) {
         aria-label="Cabinet channel"
         data={channels}
         value={channel}
-        onChange={changeChannel}
+        onChange={(value) => setChannel(value === 'b' ? 'b' : 'a')}
       />
       <div className="inline-control cab-select">
         <label htmlFor="cab-selection">Cabinet / IR</label>
@@ -100,18 +90,18 @@ export function CabEditor({ cab, bank, disabled, onChange }: Props) {
         <ParameterInput
           label="Mic level"
           value={settings.micLevel}
-          max={bank.cabLevelMax}
+          max={levelMax}
           controlStyle={controlStyle}
           disabled={disabled}
-          onChange={changeMicLevel}
+          onChange={(micLevel) => changeChannelSettings({ micLevel })}
         />
         <ParameterInput
           label="Direct mix"
           value={settings.directMix}
-          max={bank.cabLevelMax}
+          max={levelMax}
           controlStyle={controlStyle}
           disabled={disabled}
-          onChange={changeDirectMix}
+          onChange={(directMix) => changeChannelSettings({ directMix })}
         />
       </div>
     </section>

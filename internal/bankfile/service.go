@@ -12,9 +12,9 @@ import (
 )
 
 type Service struct {
-	mu      sync.Mutex
-	current *session
-	dirty   atomic.Bool
+	mu                    sync.Mutex
+	current               *session
+	closeApprovalRequired atomic.Bool
 }
 
 type Summary struct {
@@ -75,7 +75,7 @@ func (s *Service) open(path string, readOnly bool) (*Summary, error) {
 	}
 
 	s.current = &session{path: path, file: file, contents: data, readOnly: readOnly}
-	s.dirty.Store(false)
+	s.closeApprovalRequired.Store(true)
 	return s.current.summary(), nil
 }
 
@@ -102,30 +102,16 @@ func (s *Service) Save(edits []PatchEdit) (SaveResult, error) {
 	result := SaveResult{RecoveryPath: s.current.recoveryPath}
 	if err != nil {
 		result.Failure = err.Error()
-	} else {
-		s.dirty.Store(false)
 	}
 	return result, nil
 }
 
-func (s *Service) SetDirty(dirty bool) {
-	s.dirty.Store(dirty)
+func CloseNeedsApproval(s *Service) bool {
+	return s.closeApprovalRequired.Load()
 }
 
-func ConfirmDiscard(s *Service, window application.Window) bool {
-	if !s.dirty.Load() {
-		return true
+func (s *Service) ConfirmClose() {
+	if s.closeApprovalRequired.Swap(false) {
+		application.Get().Quit()
 	}
-	discard := false
-	dialog := application.Get().Dialog.Question().
-		AttachToWindow(window).
-		SetTitle("Discard unsaved changes?").
-		SetMessage("Changes to the current backup have not been saved to file.")
-	dialog.AddButton("No").SetAsCancel().SetAsDefault()
-	dialog.AddButton("Yes").OnClick(func() { discard = true })
-	dialog.Show()
-	if discard {
-		s.dirty.Store(false)
-	}
-	return discard
 }

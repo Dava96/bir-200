@@ -1,8 +1,9 @@
-import { type ChangeEvent, useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { SegmentedControl, Select, Switch } from '@mantine/core';
 import type {
+  AmpOption,
   AmpSettings,
-  Summary,
+  GainModeOption,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { useDisplayPreferences } from '../../app/displayPreferences';
 import { ParameterInput } from '../../components/ParameterInput';
@@ -24,46 +25,36 @@ function selectOptions(options: { value: number; label: string }[] | null) {
 
 type Props = {
   amp: AmpSettings;
-  bank: Summary;
+  ampModels: AmpOption[] | null;
+  gainModeOptions: GainModeOption[] | null;
+  gainMax: number;
+  levelMax: number;
   disabled: boolean;
   onChange: (value: AmpSettings) => void;
 };
 
-export function AmpEditor({ amp, bank, disabled, onChange }: Props) {
+export function AmpEditor({
+  amp,
+  ampModels,
+  gainModeOptions,
+  gainMax,
+  levelMax,
+  disabled,
+  onChange,
+}: Props) {
   const { controlStyle } = useDisplayPreferences();
-  const models = useMemo(() => selectOptions(bank.ampModels), [bank.ampModels]);
-  const gainModes = useMemo(() => selectOptions(bank.gainModes), [bank.gainModes]);
-  const parameterChanges = useMemo(
-    () => ({
-      gain: (gain: number) => onChange({ ...amp, gain }),
-      level: (level: number) => onChange({ ...amp, level }),
-      bass: (bass: number) => onChange({ ...amp, bass }),
-      middle: (middle: number) => onChange({ ...amp, middle }),
-      treble: (treble: number) => onChange({ ...amp, treble }),
-      soloLevel: (soloLevel: number) => onChange({ ...amp, soloLevel }),
-    }),
-    [amp, onChange]
-  );
-  const changeModel = useCallback(
-    (value: string | null) => {
-      if (value !== null) {
-        onChange({ ...amp, model: Number(value) });
-      }
-    },
-    [amp, onChange]
-  );
-  const changeGainMode = useCallback(
-    (value: string) => {
-      onChange({ ...amp, gainMode: Number(value) });
-    },
-    [amp, onChange]
-  );
-  const changeSolo = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      onChange({ ...amp, solo: event.currentTarget.checked });
-    },
-    [amp, onChange]
-  );
+  const models = useMemo(() => selectOptions(ampModels), [ampModels]);
+  const gainModes = useMemo(() => selectOptions(gainModeOptions), [gainModeOptions]);
+
+  function changeField<Field extends keyof AmpSettings>(field: Field, value: AmpSettings[Field]) {
+    onChange({ ...amp, [field]: value });
+  }
+
+  function changeModel(value: string | null) {
+    if (value !== null) {
+      changeField('model', Number(value));
+    }
+  }
   return (
     <section className="edit-section" aria-labelledby="amplifier-title">
       <h3 id="amplifier-title">Amplifier</h3>
@@ -84,9 +75,9 @@ export function AmpEditor({ amp, bank, disabled, onChange }: Props) {
             key={key}
             label={label}
             value={amp[key]}
-            max={key === 'gain' ? bank.gainMax : bank.ampLevelMax}
+            max={key === 'gain' ? gainMax : levelMax}
             controlStyle={controlStyle}
-            onChange={parameterChanges[key]}
+            onChange={(value) => changeField(key, value)}
             disabled={disabled}
           />
         ))}
@@ -97,9 +88,9 @@ export function AmpEditor({ amp, bank, disabled, onChange }: Props) {
             key={key}
             label={label}
             value={amp[key]}
-            max={bank.ampLevelMax}
+            max={levelMax}
             controlStyle={controlStyle}
-            onChange={parameterChanges[key]}
+            onChange={(value) => changeField(key, value)}
             disabled={disabled}
           />
         ))}
@@ -112,7 +103,7 @@ export function AmpEditor({ amp, bank, disabled, onChange }: Props) {
             data={gainModes}
             value={String(amp.gainMode)}
             disabled={disabled}
-            onChange={changeGainMode}
+            onChange={(value) => changeField('gainMode', Number(value))}
           />
         </div>
         <div className="solo-settings">
@@ -121,14 +112,14 @@ export function AmpEditor({ amp, bank, disabled, onChange }: Props) {
             labelPosition="left"
             checked={amp.solo}
             disabled={disabled}
-            onChange={changeSolo}
+            onChange={(event) => changeField('solo', event.currentTarget.checked)}
           />
           <ParameterInput
             label="Solo level"
             value={amp.soloLevel}
-            max={bank.ampLevelMax}
+            max={levelMax}
             controlStyle={controlStyle}
-            onChange={parameterChanges.soloLevel}
+            onChange={(value) => changeField('soloLevel', value)}
             disabled={disabled}
           />
         </div>
