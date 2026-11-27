@@ -1,0 +1,168 @@
+package bankfile
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Dava96/bir-200-core/ambience"
+	"github.com/Dava96/bir-200-core/amp"
+	"github.com/Dava96/bir-200-core/assignment"
+	"github.com/Dava96/bir-200-core/backup"
+	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/cabinet"
+	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/expression"
+	"github.com/Dava96/bir-200-core/externalctl"
+	"github.com/Dava96/bir-200-core/noisesuppressor"
+	"github.com/Dava96/bir-200-core/onboardfootswitch"
+	"github.com/Dava96/bir-200-core/sendreturn"
+)
+
+func testSession(t *testing.T) (*session, []byte) {
+	t.Helper()
+	record := bank.EncodedBlocks{
+		bank.NameKey:  strings.Fields(strings.Repeat("20 ", bank.NameSize)),
+		bank.InputKey: {"01"},
+		eq.PatchKey:   {"00"},
+	}
+	for key, width := range map[string]int{
+		amp.Key: amp.BlockSize, cabinet.Key: cabinet.BlockSize,
+		cabinet.KeyA: cabinet.ChannelSize, cabinet.KeyB: cabinet.ChannelSize,
+		eq.PatchKeyA: eq.ChannelSize, eq.PatchKeyB: eq.ChannelSize,
+		expression.Key: expression.BlockSize, ambience.Key: ambience.BlockSize,
+		noisesuppressor.Key: noisesuppressor.BlockSize, sendreturn.Key: sendreturn.BlockSize,
+		onboardfootswitch.DownKey: assignment.BlockSize, onboardfootswitch.UpKey: assignment.BlockSize,
+		externalctl.CTL1Key: assignment.BlockSize, externalctl.CTL2Key: assignment.BlockSize,
+	} {
+		record[key] = strings.Fields(strings.Repeat("00 ", width))
+	}
+	file := &backup.File{Device: "IR-200", FormatRevision: "0000", UserPatch: []bank.EncodedBlocks{record}}
+	original, err := file.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	original = append(original, '\n')
+	path := filepath.Join(t.TempDir(), "bank.alb")
+	const filePermissions = 0600
+	if err := os.WriteFile(path, original, filePermissions); err != nil {
+		t.Fatal(err)
+	}
+	return &session{path: path, file: file, contents: original}, original
+}
+
+func TestSaveRetainsTheSessionOpeningSnapshot(t *testing.T) {
+	s, original := testSession(t)
+	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
+	if err := s.save(edits); err != nil {
+		t.Fatal(err)
+	}
+	recovery := s.recoveryPath
+	edits[0].Amp.Gain = amp.MaxGain - 1
+	if err := s.save(edits); err != nil {
+		t.Fatal(err)
+	}
+	if s.recoveryPath != recovery || !bytes.Equal(readTestFile(t, recovery), original) {
+		t.Fatal("repeated saves changed the original recovery snapshot")
+	}
+	file, err := backup.Decode(readTestFile(t, s.path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch, err := file.Patch(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gain, err := patch.Amp().Value(amp.Gain); err != nil || gain != edits[0].Amp.Gain {
+		t.Fatalf("saved gain = %d, %v", gain, err)
+	}
+}
+
+func TestSaveRejectsInvalidEditsWithoutWriting(t *testing.T) {
+	s, original := testSession(t)
+	if err := s.save([]PatchEdit{
+		{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}},
+		{Memory: 1, Cab: &CabSettings{B: CabChannel{MicLevel: cabinet.MaxLevel + 1}}},
+	}); err == nil {
+		t.Fatal("saved an invalid edit batch")
+	}
+	if s.recoveryPath != "" || !bytes.Equal(readTestFile(t, s.path), original) {
+		t.Fatal("invalid edit changed a file")
+	}
+	patch, err := s.file.Patch(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gain, err := patch.Amp().Value(amp.Gain); err != nil || gain != 0 {
+		t.Fatalf("invalid batch changed in-memory gain to %d, %v", gain, err)
+	}
+}
+
+func TestServiceOpensRecoveryCopyReadOnly(t *testing.T) {
+	s, original := testSession(t)
+	editor := &Service{current: s}
+	editor.SetDirty(true)
+	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
+	result, err := editor.Save(edits)
+	if err != nil || result.Failure != "" {
+		t.Fatalf("save failed: %v, %s", err, result.Failure)
+	}
+	if filepath.Dir(result.RecoveryPath) != filepath.Dir(s.path) ||
+		!bytes.Equal(readTestFile(t, result.RecoveryPath), original) {
+		t.Fatal("the recovery copy should contain the opening bytes beside the edited file")
+	}
+	if editor.dirty.Load() {
+		t.Fatal("successful save left the editor dirty")
+	}
+	saved := readTestFile(t, s.path)
+	recovered, err := editor.OpenRecovery()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recovered.ReadOnly || recovered.Path != result.RecoveryPath {
+		t.Fatalf("unexpected recovery session: %s, read-only=%t", recovered.Path, recovered.ReadOnly)
+	}
+	view, err := editor.Patch(1)
+	if err != nil || view.Amp == nil || view.Amp.Gain != 0 {
+		t.Fatalf("recovery did not reopen the original patch: %v, %v", view, err)
+	}
+	if _, err := editor.Save(edits); err == nil {
+		t.Fatal("saved to a read-only recovery session")
+	}
+	if !bytes.Equal(readTestFile(t, result.RecoveryPath), original) ||
+		!bytes.Equal(readTestFile(t, s.path), saved) {
+		t.Fatal("read-only recovery changed a file")
+	}
+}
+
+func TestServiceSavePreservesExternalChangesAndKeepsEditsDirty(t *testing.T) {
+	s, original := testSession(t)
+	editor := &Service{current: s}
+	editor.SetDirty(true)
+	external := append(bytes.Clone(original), '\n')
+	const filePermissions = 0600
+	if err := os.WriteFile(s.path, external, filePermissions); err != nil {
+		t.Fatal(err)
+	}
+	result, err := editor.Save([]PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}})
+	if err != nil || !strings.Contains(result.Failure, "Reopen it before saving") {
+		t.Fatalf("expected a reopen message after an external change: %v, %s", err, result.Failure)
+	}
+	if result.RecoveryPath != "" || !editor.dirty.Load() {
+		t.Fatal("the rejected save should keep edits dirty and leave the recovery path empty")
+	}
+	if !bytes.Equal(readTestFile(t, s.path), external) {
+		t.Fatal("the rejected save overwrote an external change")
+	}
+}
+
+func readTestFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}

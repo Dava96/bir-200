@@ -1,6 +1,8 @@
 # BIR-200
 
-An independent desktop editor and patch librarian for the BOSS IR-200, built with Go, Wails, React, TypeScript, and Mantine. The initial app can open an `.alb` backup and display its metadata. Patch, backup format, and device operations live in [bir-200-core](https://github.com/Dava96/bir-200-core).
+An independent desktop editor and patch librarian for the BOSS IR-200, built with Go, Wails, React, TypeScript, and Mantine. The editor can browse an `.alb` bank, edit Amp and Cab settings, and save multiple patch edits to the opened file. Patch, backup format, and device operations live in [bir-200-core](https://github.com/Dava96/bir-200-core).
+
+Select **Open backup** to load a bank. Asterisks identify unsaved patches and sections. **Save to File** writes the pending edits. The **Recovery copy** control shows where the original was saved and can open it for inspection.
 
 ## Development
 
