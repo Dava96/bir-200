@@ -1,0 +1,22 @@
+version: "2"
+linters:
+  enable:
+    - mnd
+    - gocritic
+  exclusions:
+    generated: disable
+    rules:
+      - path: '^main\.go$'
+        linters:
+          - gocritic
+        text: '^ruleguard: Remove this Go comment$'
+        source: '^//go:embed all:frontend/dist$'
+  settings:
+    gocritic:
+      enabled-checks:
+        - ruleguard
+      disable-all: true
+      settings:
+        ruleguard:
+          rules: '${base-path}/lint/rules.go'
+          failOn: all

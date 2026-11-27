@@ -1,0 +1,19 @@
+module github.com/Dava96/bir-200
+
+go 1.27.4
+
+require (
+	github.com/Dava96/bir-200-core v0.0.0-20261127190943-a5afb6d30e6b
+	github.com/quasilyte/go-ruleguard/dsl v0.3.23
+	github.com/wailsapp/wails/v3 v3.0.0
+)
+
+require (
+	github.com/adrg/xdg v0.5.3 // indirect
+	github.com/coder/websocket v1.8.14 // indirect
+	github.com/go-ole/go-ole v1.3.0 // indirect
+	github.com/godbus/dbus/v5 v5.2.2 // indirect
+	github.com/mattn/go-colorable v0.1.14 // indirect
+	github.com/mattn/go-isatty v0.0.20 // indirect
+	golang.org/x/sys v0.48.0 // indirect
+)

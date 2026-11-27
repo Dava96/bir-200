@@ -1,6 +1,39 @@
 # BIR-200
 
-An independent desktop editor and patch librarian for the BOSS IR-200, planned in Go with Wails, React, TypeScript, and Mantine. Patch and bank handling lives in [bir-200-core](https://github.com/Dava96/bir-200-core).
+An independent desktop editor and patch librarian for the BOSS IR-200, built with Go, Wails, React, TypeScript, and Mantine. The initial app can open an `.alb` backup and display its metadata. Patch, backup format, and device operations live in [bir-200-core](https://github.com/Dava96/bir-200-core).
+
+## Development
+
+Install Go 1.27.4, Node.js 24 or newer with npm, and the [native prerequisites for Wails v3](https://v3.wails.io/getting-started/installation/). Make sure the Go binary install directory is on your PATH.
+
+The pinned core module is private. Use Git HTTPS credentials with read access to `Dava96/bir-200-core` and add `github.com/Dava96/bir-200-core` to your `GOPRIVATE` setting. If you use GitHub CLI for Git credentials, run `gh auth setup-git` after signing in. See the [Go private module setup](https://go.dev/ref/mod#private-modules).
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+npm --prefix frontend ci
+wails3 dev
+```
+
+- `wails3 task check` generates TypeScript bindings and runs TypeScript, Oxlint, Oxfmt, golangci-lint, Go vet, and Go tests.
+- `wails3 build` builds the frontend and embeds it in the desktop executable in `bin/`.
+- `npm --prefix frontend run format` formats frontend source and configuration with Oxfmt.
+
+Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite handles React hot reload during development and produces the web assets for the desktop build.
+
+## CI and releases
+
+GitHub Actions runs the project checks, scans Go and npm dependencies, and uploads a Windows x64 executable on pull requests from branches in this repository and pushes to `main`. The same checks run on demand from the Actions tab. The build skips fork and Dependabot pull requests because they lack access to the private core credential.
+
+Before the first run, add `CORE_READ_TOKEN` under **Settings → Secrets and variables → Actions** in this repository. Use a fine-grained GitHub token restricted to `Dava96/bir-200-core` with **Contents: Read-only** access.
+
+Push a version tag such as `v0.1.0` to publish a GitHub release. After the checks and build pass, the workflow attaches the unsigned Windows x64 executable and generates release notes.
+
+## Layout
+
+- `main.go` wires the Wails app, window, assets, and services.
+- `internal/bankfile/` adapts the native file picker and core's backup reader for the desktop UI. Future device workflows can have their own packages.
+- `frontend/src/app/` assembles the Mantine UI. `frontend/src/features/` groups components by desktop workflow.
 
 ## Planned save behavior
 

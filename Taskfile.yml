@@ -1,0 +1,46 @@
+version: "3"
+
+vars:
+  APP: bin/bir-200{{if eq OS "windows"}}.exe{{end}}
+
+tasks:
+  dev:
+    cmds:
+      - wails3 dev
+
+  bindings:
+    cmds:
+      - wails3 generate bindings -ts -i .
+
+  frontend:build:
+    deps: [bindings]
+    dir: frontend
+    cmds:
+      - npm run build
+
+  common:dev:frontend:
+    dir: frontend
+    cmds:
+      - npm run dev
+
+  build:
+    deps: [frontend:build]
+    cmds:
+      - go build -tags production {{if eq OS "windows"}}-ldflags=-H=windowsgui{{end}} -o {{.APP}} .
+
+  build:dev:
+    deps: [bindings]
+    cmds:
+      - go build -o {{.APP}} .
+
+  run:
+    cmds:
+      - ./{{.APP}}
+
+  check:
+    deps: [bindings]
+    cmds:
+      - npm --prefix frontend run check
+      - golangci-lint run ./...
+      - go vet ./...
+      - go test ./...
