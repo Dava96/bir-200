@@ -18,4 +18,6 @@ Use [WCAG 2.2](https://www.w3.org/TR/WCAG22/) for the relevant web UI criteria a
 
 ## Record the result
 
-In the PR or handoff, record the screen and states tested, platform and test surface, keyboard path and result, and any assistive technology or contrast measurements used. For findings, include reproduction steps and the effect on the user. Rerun the affected interaction after a fix and identify any untested platform, screen-reader path, or state.
+Capture **Before** evidence from the base revision and repeat the same flow and test conditions for **After** evidence. Match the platform, surface, input method, and UI state. Use screenshots for visible differences, accessibility-tree excerpts for names and states, a focus trace or screen-reader transcript for behavior, and paired measurements for contrast.
+
+Include the labelled comparison in the PR or handoff with reproduction steps and the effect on the user. Rerun the affected interaction after a fix and identify any untested platform, screen-reader path, or state. If the baseline cannot be captured, state the concrete reason and report the evidence available.
