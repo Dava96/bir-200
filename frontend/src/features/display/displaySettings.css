@@ -30,6 +30,16 @@
   border-radius: 50%;
 }
 
+.display-picker > summary {
+  min-height: 24px;
+  cursor: pointer;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.display-picker[open] > summary {
+  margin-bottom: 8px;
+}
+
 .display-preview {
   min-height: 150px;
   margin-top: 5px;
