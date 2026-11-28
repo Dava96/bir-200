@@ -11,3 +11,5 @@ Organize Go packages and React components by feature. Keep native integration an
 Follow the core Go conventions enforced by `golangci-lint run ./...`. Use named constants for meaningful numeric values and fixed-width integers for stored fields in structs named `Block`. Keep Go source free of comments. The frontend asset embed directive in `main.go` is required for the desktop build.
 
 Run `wails3 task check` from the repository root to regenerate bindings and run the Go and frontend checks. Edit Go service definitions to change generated bindings.
+
+For every user-visible UI change, follow the [BIR-200 UI/UX testing skill](.agents/skills/bir-200-ui-testing/SKILL.md). Review the rendered change at multiple window sizes and record the visual results in the pull request or handoff.
