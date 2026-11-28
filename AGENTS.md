@@ -6,6 +6,10 @@ Make API changes in [bir-200-core](https://github.com/Dava96/bir-200-core) whene
 
 Organize Go packages and React components by feature. Keep native integration and Wails bindings at the desktop boundary. Use the core's domain types and operations within Go and expose UI-specific data through bindings.
 
+# Accessibility review
+
+For every user-visible UI change, follow the [BIR-200 accessibility review skill](.agents/skills/bir-200-accessibility/SKILL.md). Exercise the changed flow with the keyboard and record the accessibility results in the pull request or handoff.
+
 # Checks
 
 Follow the core Go conventions enforced by `golangci-lint run ./...`. Use named constants for meaningful numeric values and fixed-width integers for stored fields in structs named `Block`. Keep Go source free of comments. The frontend asset embed directive in `main.go` is required for the desktop build.
