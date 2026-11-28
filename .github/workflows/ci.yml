@@ -71,12 +71,14 @@ jobs:
         run: npm --prefix frontend audit --audit-level=high
 
       - name: Build desktop executable
+        if: vars.BIR200_BUILD_ENABLED == 'true'
         run: |
           wails3 build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Copy-Item -LiteralPath bin/bir-200.exe -Destination bin/bir-200-windows-amd64.exe
 
       - uses: actions/upload-artifact@v7.0.2
+        if: vars.BIR200_BUILD_ENABLED == 'true'
         with:
           name: bir-200-windows-amd64
           path: bin/bir-200-windows-amd64.exe
@@ -84,7 +86,7 @@ jobs:
 
   release:
     name: Publish GitHub release
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: vars.BIR200_BUILD_ENABLED == 'true' && github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5

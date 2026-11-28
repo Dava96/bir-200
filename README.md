@@ -25,11 +25,11 @@ Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite 
 
 ## CI and releases
 
-GitHub Actions runs the project checks, scans Go and npm dependencies, and uploads a Windows x64 executable on pull requests from branches in this repository and pushes to `main`. The same checks run on demand from the Actions tab. The build skips fork and Dependabot pull requests because they lack access to the private core credential.
+GitHub Actions runs the project checks and scans Go and npm dependencies on pull requests from branches in this repository and pushes to `main`. The same checks run on demand from the Actions tab. The workflow skips fork and Dependabot pull requests because they lack access to the private core credential.
 
 Before the first run, add `CORE_READ_TOKEN` under **Settings → Secrets and variables → Actions** in this repository. Use a fine-grained GitHub token restricted to `Dava96/bir-200-core` with **Contents: Read-only** access.
 
-Push a version tag such as `v0.1.0` to publish a GitHub release. After the checks and build pass, the workflow attaches the unsigned Windows x64 executable and generates release notes.
+Executable builds, artifact uploads, and releases are paused by default. To resume them, set the `BIR200_BUILD_ENABLED` repository variable to `true` under **Settings → Secrets and variables → Actions → Variables**. With builds enabled, pushing a version tag such as `v0.1.0` publishes a GitHub release with the unsigned Windows x64 executable and generated release notes.
 
 ## Layout
 
