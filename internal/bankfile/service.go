@@ -4,21 +4,33 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-type Service struct{}
-
-type Summary struct {
-	Name           string `json:"name"`
-	Device         string `json:"device"`
-	FormatRevision string `json:"formatRevision"`
-	PatchCount     int    `json:"patchCount"`
+type Service struct {
+	mu                    sync.Mutex
+	current               *session
+	closeApprovalRequired atomic.Bool
 }
 
-func (*Service) Open() (*Summary, error) {
+type Summary struct {
+	Name        string           `json:"name"`
+	Path        string           `json:"path"`
+	ReadOnly    bool             `json:"readOnly"`
+	Patches     []PatchRow       `json:"patches"`
+	CabOptions  []CabOption      `json:"cabOptions"`
+	AmpModels   []AmpOption      `json:"ampModels"`
+	GainModes   []GainModeOption `json:"gainModes"`
+	GainMax     int              `json:"gainMax"`
+	AmpLevelMax int              `json:"ampLevelMax"`
+	CabLevelMax int              `json:"cabLevelMax"`
+}
+
+func (s *Service) Open() (*Summary, error) {
 	app := application.Get()
 	path, err := app.Dialog.OpenFile().
 		AttachToWindow(app.Window.Current()).
@@ -34,7 +46,25 @@ func (*Service) Open() (*Summary, error) {
 	if path == "" {
 		return nil, nil
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.open(path, false)
+}
 
+func (s *Service) OpenRecovery() (*Summary, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil || s.current.recoveryPath == "" {
+		return nil, fmt.Errorf("no recovery copy in this session")
+	}
+	return s.open(s.current.recoveryPath, true)
+}
+
+func (s *Service) open(path string, readOnly bool) (*Summary, error) {
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil, fmt.Errorf("resolve backup path: %w", err)
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read backup: %w", err)
@@ -44,10 +74,44 @@ func (*Service) Open() (*Summary, error) {
 		return nil, fmt.Errorf("decode backup: %w", err)
 	}
 
-	return &Summary{
-		Name:           filepath.Base(path),
-		Device:         file.Device,
-		FormatRevision: file.FormatRevision,
-		PatchCount:     len(file.UserPatch),
-	}, nil
+	s.current = &session{path: path, file: file, contents: data, readOnly: readOnly}
+	s.closeApprovalRequired.Store(true)
+	return s.current.summary(), nil
+}
+
+func (s *Service) Patch(memory int) (*PatchView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil {
+		return nil, fmt.Errorf("open a backup first")
+	}
+	patch, err := s.current.file.Patch(memory)
+	if err != nil {
+		return nil, fmt.Errorf("read memory %03d: %w", memory, err)
+	}
+	return readPatch(patch), nil
+}
+
+func (s *Service) Save(edits []PatchEdit) (SaveResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil || s.current.readOnly {
+		return SaveResult{}, fmt.Errorf("open an editable backup first")
+	}
+	err := s.current.save(edits)
+	result := SaveResult{RecoveryPath: s.current.recoveryPath}
+	if err != nil {
+		result.Failure = err.Error()
+	}
+	return result, nil
+}
+
+func CloseNeedsApproval(s *Service) bool {
+	return s.closeApprovalRequired.Load()
+}
+
+func (s *Service) ConfirmClose() {
+	if s.closeApprovalRequired.Swap(false) {
+		application.Get().Quit()
+	}
 }

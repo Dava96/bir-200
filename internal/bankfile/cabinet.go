@@ -1,0 +1,95 @@
+package bankfile
+
+import (
+	"github.com/Dava96/bir-200-core/backup"
+	"github.com/Dava96/bir-200-core/cabinet"
+)
+
+type CabSettings struct {
+	A CabChannel `json:"a"`
+	B CabChannel `json:"b"`
+}
+
+type CabChannel struct {
+	Selection cabinet.Selection `json:"selection"`
+	MicLevel  int               `json:"micLevel"`
+	DirectMix int               `json:"directMix"`
+}
+
+type CabOption struct {
+	Value    cabinet.Selection `json:"value"`
+	Label    string            `json:"label"`
+	Group    string            `json:"group"`
+	Filename string            `json:"filename"`
+}
+
+func readCab(block *cabinet.Block) (*CabSettings, error) {
+	if _, err := block.Linked(); err != nil {
+		return nil, err
+	}
+	a, err := readCabChannel(block, cabinet.A)
+	if err != nil {
+		return nil, err
+	}
+	b, err := readCabChannel(block, cabinet.B)
+	if err != nil {
+		return nil, err
+	}
+	return &CabSettings{A: a, B: b}, nil
+}
+
+func readCabChannel(block *cabinet.Block, channel cabinet.Channel) (CabChannel, error) {
+	selection, err := block.Selection(channel)
+	if err != nil {
+		return CabChannel{}, err
+	}
+	micLevel, err := block.MicLevel(channel)
+	if err != nil {
+		return CabChannel{}, err
+	}
+	directMix, err := block.DirectMix(channel)
+	if err != nil {
+		return CabChannel{}, err
+	}
+	return CabChannel{Selection: selection, MicLevel: int(micLevel), DirectMix: int(directMix)}, nil
+}
+
+func (c CabSettings) apply(block *cabinet.Block) error {
+	if err := c.A.apply(block, cabinet.A); err != nil {
+		return err
+	}
+	return c.B.apply(block, cabinet.B)
+}
+
+func (c CabChannel) apply(block *cabinet.Block, channel cabinet.Channel) error {
+	if err := block.SetSelection(channel, c.Selection); err != nil {
+		return err
+	}
+	if err := block.SetMicLevel(channel, c.MicLevel); err != nil {
+		return err
+	}
+	return block.SetDirectMix(channel, c.DirectMix)
+}
+
+func cabinetOptions(file *backup.File) []CabOption {
+	options := []CabOption{{Value: cabinet.Thru, Label: cabinet.Thru.String(), Group: "Factory"}}
+	for value := cabinet.FirstFactory; value <= cabinet.LastFactory; value++ {
+		options = append(options, CabOption{Value: value, Label: value.String(), Group: "Factory"})
+	}
+	for i, slot := range file.ImpulseResponseData {
+		if slot == nil {
+			continue
+		}
+		value, err := cabinet.UserImpulseResponse(i + 1)
+		if err != nil {
+			break
+		}
+		label := value.String()
+		if name, err := slot.Name(); err == nil && name != "" {
+			label += " · " + name
+		}
+		filename, _ := slot.Filename()
+		options = append(options, CabOption{Value: value, Label: label, Group: "User IRs", Filename: filename})
+	}
+	return options
+}

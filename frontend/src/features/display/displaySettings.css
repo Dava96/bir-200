@@ -1,0 +1,41 @@
+.display-accents {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.display-accent {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.display-accent:hover {
+  background: var(--mantine-color-default-hover);
+}
+
+.display-accent[data-checked] {
+  border-color: var(--mantine-primary-color-filled);
+  background: var(--mantine-primary-color-light);
+}
+
+.display-swatch {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.display-preview {
+  min-height: 150px;
+  margin-top: 5px;
+  background: var(--mantine-color-default-hover);
+}
+
+.display-preview .parameter {
+  max-width: 300px;
+}

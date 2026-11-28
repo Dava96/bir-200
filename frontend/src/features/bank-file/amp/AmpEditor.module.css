@@ -1,0 +1,75 @@
+.editSection {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(17px, 3vh, 29px);
+}
+
+.inlineControl {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+
+.parameterGrid {
+  display: grid;
+  gap: 16px clamp(16px, 3.4vw, 42px);
+}
+
+.twoColumns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ampModel {
+  max-width: 470px;
+}
+
+.threeColumns {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ampDetail {
+  display: grid;
+  gap: 15px;
+  padding-top: 17px;
+  border-top: 1px solid var(--editor-line);
+}
+
+.soloSettings {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+  max-width: 540px;
+}
+
+.editSection h3 {
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+
+.inlineControl > :is(label, span) {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.editSection input:disabled {
+  color: var(--editor-muted);
+  opacity: 1;
+  -webkit-text-fill-color: var(--editor-muted);
+}
+
+.ampDetail > .inlineControl {
+  max-width: 480px;
+}
+
+.soloSettings > :first-child {
+  padding-bottom: 4px;
+}
+
+@media (max-width: 800px) {
+  .threeColumns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

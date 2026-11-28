@@ -1,0 +1,90 @@
+.parameter-label {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.parameter-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+}
+
+.parameter-controls[data-knob] {
+  grid-template-columns: auto 66px;
+  justify-content: start;
+  gap: 12px;
+}
+
+.parameter-controls input {
+  font-variant-numeric: tabular-nums;
+}
+
+.parameter-thumb {
+  border: 1px solid var(--mantine-color-dimmed);
+  border-radius: 4px;
+  background: var(--mantine-color-body);
+}
+
+.parameter-knob {
+  --knob-size: 54px;
+  position: relative;
+  width: var(--knob-size);
+  height: var(--knob-size);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 225deg,
+    var(--mantine-primary-color-filled) 0deg var(--knob-angle),
+    var(--mantine-color-default-border) var(--knob-angle) 270deg,
+    transparent 270deg
+  );
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.parameter-knob::before {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 50%;
+  background: var(--mantine-color-default);
+  content: '';
+}
+
+.parameter-knob-pointer {
+  position: absolute;
+  inset: 9px;
+  transform: rotate(calc(var(--knob-angle) - 135deg));
+}
+
+.parameter-knob-pointer::before {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--mantine-color-text);
+  content: '';
+}
+
+.parameter-knob input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.parameter-knob:has(input:focus-visible) {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 3px;
+}
+
+.parameter-knob[data-disabled] {
+  cursor: default;
+  opacity: 0.55;
+}

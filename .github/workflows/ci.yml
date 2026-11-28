@@ -61,7 +61,7 @@ jobs:
       - name: Install frontend dependencies
         run: npm --prefix frontend ci
 
-      - name: Lint, type-check, vet, and test
+      - name: Run Oxlint, Oxfmt, TypeScript, and Go checks
         run: wails3 task check
 
       - name: Scan Go dependencies
