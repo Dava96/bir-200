@@ -18,6 +18,6 @@ Use [WCAG 2.2](https://www.w3.org/TR/WCAG22/) for the relevant web UI criteria a
 
 ## Record the result
 
-Capture **Before** evidence from the base revision and repeat the same flow and test conditions for **After** evidence. Match the platform, surface, input method, and UI state. Use screenshots for visible differences, accessibility-tree excerpts for names and states, a focus trace or screen-reader transcript for behavior, and paired measurements for contrast.
+Capture **Before** evidence from the base revision and repeat the same flow and test conditions for **After** evidence. Match the platform, surface, input method, and UI state. Include a labelled screenshot pair by default for visible differences such as focus, contrast, zoom, and error feedback. Capture the same moment in the interaction and call out the affected control. Pair screenshots with accessibility-tree excerpts for names and states, a focus trace or screen-reader transcript for behavior, or measurements for contrast, as appropriate.
 
 Include the labelled comparison in the PR or handoff with reproduction steps and the effect on the user. Rerun the affected interaction after a fix and identify any untested platform, screen-reader path, or state. If the baseline cannot be captured, state the concrete reason and report the evidence available.
