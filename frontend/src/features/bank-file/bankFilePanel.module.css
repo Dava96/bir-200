@@ -71,6 +71,10 @@
   font-weight: 650;
 }
 
+.responsePanel {
+  --response-plot-height: clamp(146px, 44vh, 390px);
+}
+
 .dirtyMark {
   color: var(--editor-accent);
   font-weight: 800;
@@ -143,5 +147,20 @@
 
   .patchHeading {
     min-height: 49px;
+  }
+}
+
+@media (max-height: 550px) {
+  .responsePanel {
+    --response-plot-height: clamp(112px, 32vh, 146px);
+  }
+
+  .patchHeading {
+    min-height: 48px;
+    padding-block: 8px;
+  }
+
+  .editorScroll {
+    padding-block: 8px 16px;
   }
 }

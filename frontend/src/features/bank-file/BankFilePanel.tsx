@@ -1,3 +1,4 @@
+import { ChartLineIcon } from '@phosphor-icons/react/dist/csr/ChartLine';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { SpeakerHifiIcon } from '@phosphor-icons/react/dist/csr/SpeakerHifi';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
@@ -12,12 +13,14 @@ import type {
 import { AmpEditor } from './amp/AmpEditor';
 import { CabEditor } from './cabinet/CabEditor';
 import { memoryLabel, patchName, PatchList } from './patch-list/PatchList';
+import { ResponseGraph } from './response/ResponseGraph';
 import styles from './bankFilePanel.module.css';
 
 const tabClasses = { tab: styles.editorTab };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const ampIcon = <WaveformIcon size={15} aria-hidden />;
 const cabIcon = <SpeakerHifiIcon size={15} aria-hidden />;
+const responseIcon = <ChartLineIcon size={15} aria-hidden />;
 
 type Props = {
   editor: {
@@ -68,6 +71,29 @@ export function BankFilePanel({ editor, openFile }: Props) {
     editCab,
   } = editor;
 
+  const ampEditor =
+    options && view?.amp ? (
+      <AmpEditor
+        amp={view.amp}
+        ampModels={options.ampModels}
+        gainModeOptions={options.gainModes}
+        gainMax={options.gainMax}
+        levelMax={options.ampLevelMax}
+        disabled={disabled}
+        onChange={editAmp}
+      />
+    ) : null;
+  const cabEditor =
+    options && view?.cab ? (
+      <CabEditor
+        cab={view.cab}
+        options={options.cabOptions}
+        levelMax={options.cabLevelMax}
+        disabled={disabled}
+        onChange={editCab}
+      />
+    ) : null;
+
   return (
     <div className={styles.workspaceBody}>
       <PatchList
@@ -115,6 +141,9 @@ export function BankFilePanel({ editor, openFile }: Props) {
                       </span>
                     ) : null}
                   </Tabs.Tab>
+                  <Tabs.Tab value="response" leftSection={responseIcon}>
+                    Response
+                  </Tabs.Tab>
                 </Tabs.List>
               </div>
               <div className={styles.editorScroll}>
@@ -128,17 +157,7 @@ export function BankFilePanel({ editor, openFile }: Props) {
                 ) : null}
                 {loadingPatch ? <Loader size="sm" aria-label="Loading patch" /> : null}
                 <Tabs.Panel value="amp" tabIndex={0}>
-                  {view?.amp ? (
-                    <AmpEditor
-                      amp={view.amp}
-                      ampModels={options.ampModels}
-                      gainModeOptions={options.gainModes}
-                      gainMax={options.gainMax}
-                      levelMax={options.ampLevelMax}
-                      disabled={disabled}
-                      onChange={editAmp}
-                    />
-                  ) : null}
+                  {ampEditor}
                   {view?.ampError ? (
                     <Alert color="red" role="alert">
                       {view.ampError}
@@ -146,19 +165,23 @@ export function BankFilePanel({ editor, openFile }: Props) {
                   ) : null}
                 </Tabs.Panel>
                 <Tabs.Panel value="cab" tabIndex={0}>
-                  {view?.cab ? (
-                    <CabEditor
-                      cab={view.cab}
-                      options={options.cabOptions}
-                      levelMax={options.cabLevelMax}
-                      disabled={disabled}
-                      onChange={editCab}
-                    />
-                  ) : null}
+                  {cabEditor}
                   {view?.cabError ? (
                     <Alert color="red" role="alert">
                       {view.cabError}
                     </Alert>
+                  ) : null}
+                </Tabs.Panel>
+                <Tabs.Panel
+                  value="response"
+                  tabIndex={0}
+                  keepMounted={false}
+                  className={styles.responsePanel}
+                >
+                  {view?.amp || view?.cab ? (
+                    <ResponseGraph key={selected.memory} amp={view.amp} cab={view.cab} />
+                  ) : view ? (
+                    <output>Response unavailable for this patch.</output>
                   ) : null}
                 </Tabs.Panel>
               </div>

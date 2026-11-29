@@ -76,3 +76,14 @@ func (a *AmpSettings) apply(block *amp.Block) error {
 	}
 	return block.SetSoloEnabled(a.Solo)
 }
+
+func (a *AmpSettings) Block() (*amp.Block, error) {
+	if a == nil {
+		return nil, nil
+	}
+	var block amp.Block
+	if err := a.apply(&block); err != nil {
+		return nil, err
+	}
+	return &block, nil
+}

@@ -3,7 +3,7 @@ module github.com/Dava96/bir-200
 go 1.27.4
 
 require (
-	github.com/Dava96/bir-200-core v0.0.0-20261127211640-68aff79cac53
+	github.com/Dava96/bir-200-core v0.0.0-20261129115351-eb1dd7298110
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/wailsapp/wails/v3 v3.0.0
 )
@@ -15,5 +15,5 @@ require (
 	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
-	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )
