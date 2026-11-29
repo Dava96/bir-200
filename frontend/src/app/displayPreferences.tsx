@@ -34,6 +34,7 @@ const DisplayContext = createContext<DisplayPreferences | null>(null);
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'bir-200-color-scheme' });
 const defaultAccent = 'copper';
 const hexColour = /^#[\da-f]{6}$/i;
+const contrastLuminanceThreshold = 0.179;
 
 export function DisplayProvider({ children }: { children: ReactNode }) {
   const [storedAccent, setStoredAccent] = useLocalStorage<string>({
@@ -67,6 +68,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
         primaryColor: accent,
         primaryShade: 7,
         autoContrast: true,
+        luminanceThreshold: contrastLuminanceThreshold,
         defaultRadius: 'sm',
         fontFamily: '"Segoe UI", system-ui, sans-serif',
         colors: {

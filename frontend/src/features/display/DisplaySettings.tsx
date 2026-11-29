@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix';
 import {
   Button,
   ColorInput,
+  ColorPicker,
   Group,
   type MantineColorScheme,
   Modal,
@@ -34,13 +35,55 @@ const styles = [
 ] as const;
 
 const settingsIcon = <GearSixIcon size={17} aria-hidden />;
-const colourPopoverProps = { withinPortal: false };
+const settingsCloseButton = { 'aria-label': 'Close application settings' };
+const eyeDropperButton = { 'aria-label': 'Pick accent colour from the screen' };
+
+function CustomAccent() {
+  const { customAccent, setCustomAccent } = useDisplayPreferences();
+  const [typedColour, setTypedColour] = useState<string | null>(null);
+  const [pickerColour, setPickerColour] = useState<string | null>(null);
+  const resetTypedColour = useCallback(() => setTypedColour(null), []);
+  const commitPickerColour = useCallback(
+    (value: string) => {
+      setCustomAccent(value);
+      setPickerColour(null);
+      setTypedColour(null);
+    },
+    [setCustomAccent]
+  );
+
+  return (
+    <Stack gap="xs">
+      <ColorInput
+        label="Custom accent colour"
+        format="hex"
+        value={pickerColour ?? typedColour ?? customAccent}
+        onChange={setTypedColour}
+        onChangeEnd={setCustomAccent}
+        onBlur={resetTypedColour}
+        withPicker={false}
+        eyeDropperButtonProps={eyeDropperButton}
+      />
+      <details className="display-picker">
+        <summary>Colour picker</summary>
+        <ColorPicker
+          value={pickerColour ?? customAccent}
+          onChange={setPickerColour}
+          onChangeEnd={commitPickerColour}
+          saturationLabel="Accent saturation and brightness"
+          hueLabel="Accent hue"
+          fullWidth
+        />
+      </details>
+    </Stack>
+  );
+}
 
 export function DisplaySettings() {
   const [opened, { open, close }] = useDisclosure(false);
   const [previewValue, setPreviewValue] = useState(55);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
-  const { accent, customAccent, controlStyle, setAccent, setCustomAccent, setControlStyle } =
+  const { accent, customAccent, controlStyle, setAccent, setControlStyle } =
     useDisplayPreferences();
   const swatches = useMemo(
     () =>
@@ -59,7 +102,13 @@ export function DisplaySettings() {
       <Button variant="default" onClick={open} leftSection={settingsIcon}>
         Settings
       </Button>
-      <Modal opened={opened} onClose={close} title="Application settings" centered>
+      <Modal
+        opened={opened}
+        onClose={close}
+        title="Application settings"
+        closeButtonProps={settingsCloseButton}
+        centered
+      >
         <Stack gap="lg">
           <Stack gap={6}>
             <Text id="display-appearance" size="sm" fw={600}>
@@ -89,15 +138,7 @@ export function DisplaySettings() {
               ))}
             </div>
           </Radio.Group>
-          {accent === 'custom' ? (
-            <ColorInput
-              label="Custom accent colour"
-              format="hex"
-              defaultValue={customAccent}
-              onChangeEnd={setCustomAccent}
-              popoverProps={colourPopoverProps}
-            />
-          ) : null}
+          {accent === 'custom' ? <CustomAccent /> : null}
           <Stack gap={6}>
             <Text id="display-parameter-controls" size="sm" fw={600}>
               Parameter controls

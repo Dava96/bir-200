@@ -10,6 +10,7 @@ import styles from './desktopShell.module.css';
 
 const header = { height: { base: 92, xs: 68 } };
 const confirmationTransition = { exitDuration: 0 };
+const confirmationCloseButton = { 'aria-label': 'Close discard confirmation' };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
@@ -107,6 +108,7 @@ export function DesktopShell() {
         opened={confirmation !== null}
         onClose={cancelConfirmation}
         title="Discard unsaved changes?"
+        closeButtonProps={confirmationCloseButton}
         transitionProps={confirmationTransition}
         centered
       >

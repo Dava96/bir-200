@@ -31,4 +31,8 @@ Read the default and minimum window sizes from `main.go`. Cover these cases, usi
 
 ## Record the result
 
-In the PR or handoff, list the surface, sizes tested, and the result of the changed interaction. Include screenshots of the default and tightest relevant layouts when they help the reviewer judge the change. Keep screenshots and temporary test data outside the source tree. Label any untested states or known issues.
+Capture a **Before** screenshot from the base revision and an **After** screenshot from the changed build. Match the screen, UI state, window size, theme, and scale. Use the default and tightest relevant sizes when the change affects layout. For an interaction, capture the same step in both versions and label what the reviewer should look for. When work has already started, use a separate checkout or build for the baseline so the in-progress changes stay intact.
+
+For a GitHub PR, upload the screenshots using GitHub's attachment control and embed them in the PR description. Show them side by side or stack them in **Before**, then **After** order. Use descriptive alt text and give each pair a short caption with the dimensions and the difference to look for. Preview the PR to verify both images render. For a handoff without a PR, include the pair in the handoff.
+
+List the surface, sizes tested, and result of the changed interaction. Keep screenshots and temporary test data outside the source tree. State any known issues, untested states, or concrete reason a baseline could not be captured.
