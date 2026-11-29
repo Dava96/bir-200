@@ -1,5 +1,7 @@
 # Repository responsibilities
 
+Use the [BIR-200 repository boundary skill](.agents/skills/bir-200-repository-boundary/SKILL.md) when designing, implementing, or reviewing changes that touch backup, patch, device, IR, or response behavior.
+
 BIR-200 is the Wails desktop application for the BOSS IR-200. It owns the UI, native dialogs, editing sessions, and desktop workflows such as deciding when to save, selecting save and recovery locations, and reporting save results.
 
 Make API changes in [bir-200-core](https://github.com/Dava96/bir-200-core) whenever a new capability or fix requires changes to how an ALB backup or the BOSS IR-200 itself is read, edited, saved, or otherwise manipulated. Core owns ALB codecs, patch and parameter validation, recovery-copy creation, safe file replacement, and device communication. Use the core APIs from this repository and update the pinned dependency once the core change is available.
