@@ -1,0 +1,280 @@
+.graph {
+  --graph-label: #b7c5d0;
+  --graph-muted: #a2b7c4;
+  --graph-grid: #34414e;
+  --graph-focus: #ffe38d;
+  container-type: inline-size;
+  min-width: 0;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid #425461;
+  border-radius: 9px;
+  color: #e9f0f6;
+  background: #131d25;
+  font-variant-numeric: tabular-nums;
+}
+
+.header,
+.readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding-inline: 13px;
+}
+
+.header {
+  min-height: 41px;
+  border-bottom: 1px solid #2c3b46;
+  background: #1a2730;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.heading h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 720;
+}
+
+.heading span {
+  color: var(--graph-label);
+  font-size: 11px;
+}
+
+.views {
+  background: #101b22;
+}
+
+.views label:not([data-active]) {
+  color: #bed0de;
+}
+
+.views :global(.mantine-SegmentedControl-indicator) {
+  background: #365464;
+  box-shadow: none;
+}
+
+.views label:has(input:focus-visible),
+.views input:focus-visible + label,
+.plot:has(.probeInput:focus-visible) .probeTag {
+  outline: 2px solid var(--graph-focus);
+  outline-offset: 1px;
+}
+
+.plot {
+  position: relative;
+  height: var(--response-plot-height, clamp(112px, 24vh, 230px));
+  background: radial-gradient(ellipse at 52% 14%, #202f38, #121b23 80%);
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas text {
+  fill: var(--graph-label);
+  font-family: var(--editor-mono);
+  font-size: 10px;
+}
+
+.canvas line {
+  stroke: var(--graph-grid);
+  stroke-width: 1;
+}
+
+.canvas .zero line {
+  stroke: #728794;
+}
+
+.canvas .cursor {
+  stroke: #94a8b6;
+  stroke-dasharray: 2 4;
+}
+
+.trace {
+  fill: none;
+  stroke: var(--trace-color);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: var(--trace-dash, none);
+}
+
+.dot {
+  fill: #152632;
+  stroke: var(--trace-color);
+  stroke-width: 1.8;
+}
+
+.amp {
+  --trace-color: #6be9bd;
+}
+
+.cabA {
+  --trace-color: #eca8ff;
+  --trace-dash: 5 4;
+  --trace-swatch: dashed;
+}
+
+.cabB {
+  --trace-color: #85c9ff;
+  --trace-dash: 1 4;
+  --trace-swatch: dotted;
+}
+
+.path {
+  --trace-color: #ffd284;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  color: #e9f0f6;
+  background: rgb(13 23 31 / 74%);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.readout {
+  min-height: 34px;
+  justify-content: flex-end;
+  border-top: 1px solid #2c3b46;
+  color: var(--graph-muted);
+}
+
+.probeInput {
+  position: absolute;
+  bottom: 0;
+  z-index: 1;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.probeInput::-webkit-slider-thumb {
+  width: 1px;
+  height: 24px;
+  appearance: none;
+}
+
+.probeInput:disabled {
+  pointer-events: none;
+}
+
+.probeTag {
+  position: absolute;
+  bottom: 3px;
+  display: grid;
+  width: 68px;
+  height: 18px;
+  align-items: center;
+  border: 1px solid #627988;
+  border-radius: 4px;
+  color: #f0f6fa;
+  background: #263e4d;
+  font-family: var(--editor-mono);
+  font-size: 10px;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.probeValues {
+  position: absolute;
+  display: grid;
+  width: 148px;
+  margin: 0;
+  padding: 5px 7px;
+  border: 1px solid #506572;
+  border-radius: 4px;
+  background: #182832;
+  color: #e9f0f6;
+  font-size: 10px;
+  line-height: 16px;
+  transform: translateX(9px);
+  pointer-events: none;
+}
+
+.probeValues[data-side='left'] {
+  transform: translateX(calc(-100% - 9px));
+}
+
+.probeValues div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.probeValues dt,
+.legendLabel {
+  color: var(--trace-color);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.probeValues dd {
+  margin: 0;
+  font-family: var(--editor-mono);
+  white-space: nowrap;
+}
+
+.legend,
+.legend li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+
+.legend {
+  flex-wrap: wrap;
+  column-gap: 12px;
+  padding: 3px 0;
+  font-size: 11px;
+}
+
+.legend .linkState {
+  color: var(--graph-label);
+}
+
+.swatch {
+  width: 13px;
+  border-top: 2px var(--trace-swatch, solid) var(--trace-color);
+}
+
+@container (max-width: 510px) {
+  .legend {
+    column-gap: 8px;
+  }
+}
+
+@media (max-height: 550px) {
+  .header {
+    min-height: 35px;
+  }
+
+  .plot {
+    height: var(--response-plot-height, 102px);
+  }
+
+  .readout {
+    min-height: 26px;
+  }
+}

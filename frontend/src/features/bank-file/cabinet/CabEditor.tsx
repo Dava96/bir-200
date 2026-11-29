@@ -54,6 +54,10 @@ export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props)
   );
 
   function changeChannelSettings(update: Partial<CabChannel>) {
+    if (cab.linked) {
+      onChange({ ...cab, a: { ...cab.a, ...update }, b: { ...cab.b, ...update } });
+      return;
+    }
     onChange({ ...cab, [channel]: { ...settings, ...update } });
   }
 

@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/Dava96/bir-200/internal/bankfile"
+	"github.com/Dava96/bir-200/internal/responsepreview"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -32,6 +33,7 @@ func main() {
 		Description: "Desktop editor and patch librarian for the BOSS IR-200",
 		Services: []application.Service{
 			application.NewService(editor),
+			application.NewService(&responsepreview.Service{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

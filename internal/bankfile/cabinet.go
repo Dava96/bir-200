@@ -6,8 +6,9 @@ import (
 )
 
 type CabSettings struct {
-	A CabChannel `json:"a"`
-	B CabChannel `json:"b"`
+	A      CabChannel `json:"a"`
+	B      CabChannel `json:"b"`
+	Linked bool       `json:"linked"`
 }
 
 type CabChannel struct {
@@ -24,7 +25,8 @@ type CabOption struct {
 }
 
 func readCab(block *cabinet.Block) (*CabSettings, error) {
-	if _, err := block.Linked(); err != nil {
+	linked, err := block.Linked()
+	if err != nil {
 		return nil, err
 	}
 	a, err := readCabChannel(block, cabinet.A)
@@ -35,7 +37,7 @@ func readCab(block *cabinet.Block) (*CabSettings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &CabSettings{A: a, B: b}, nil
+	return &CabSettings{A: a, B: b, Linked: linked}, nil
 }
 
 func readCabChannel(block *cabinet.Block, channel cabinet.Channel) (CabChannel, error) {
