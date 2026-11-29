@@ -11,11 +11,6 @@ linters:
           - gocritic
         text: '^ruleguard: Remove this Go comment$'
         source: '^//go:embed all:frontend/dist$'
-      - path: '^internal/responsepreview/calibration\.go$'
-        linters:
-          - gocritic
-        text: '^ruleguard: Remove this Go comment$'
-        source: '^//go:embed calibration\.json\.gz$'
   settings:
     gocritic:
       enabled-checks:

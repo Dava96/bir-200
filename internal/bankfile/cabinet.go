@@ -95,3 +95,15 @@ func cabinetOptions(file *backup.File) []CabOption {
 	}
 	return options
 }
+
+func (c *CabSettings) Block() (*cabinet.Block, error) {
+	if c == nil {
+		return nil, nil
+	}
+	var block cabinet.Block
+	block.SetLinked(c.Linked)
+	if err := c.apply(&block); err != nil {
+		return nil, err
+	}
+	return &block, nil
+}
