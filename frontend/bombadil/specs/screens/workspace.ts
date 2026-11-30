@@ -1,6 +1,6 @@
 import { always, eventually } from '@antithesishq/bombadil';
-import { actions, extract, getFingerprint } from '@antithesishq/bombadil/browser';
-import { checkedAction, settingsUI } from '../support.ts';
+import { actions, extract } from '@antithesishq/bombadil/browser';
+import { checkedAction, clickTarget, settingsUI } from '../support.ts';
 import { sweepComplete } from './device-settings.ts';
 
 const controls = [
@@ -16,23 +16,6 @@ function readDraft(document) {
 
 function writeDraft(document, draft) {
   document.documentElement.setAttribute(draftAttribute, JSON.stringify(draft));
-}
-
-function clickTarget(element) {
-  const rect = element?.getBoundingClientRect();
-  if (!rect?.width || !rect.height) {
-    return null;
-  }
-  const fingerprint = getFingerprint(element);
-  if (fingerprint.role === 'tab') {
-    fingerprint.id = null;
-  }
-  return {
-    Click: {
-      fingerprint,
-      point: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-    },
-  };
 }
 
 function getTabs(document) {

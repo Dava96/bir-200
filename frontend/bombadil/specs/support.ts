@@ -1,10 +1,27 @@
 import { always } from '@antithesishq/bombadil';
-import { extract, registerCustomAction } from '@antithesishq/bombadil/browser';
+import { extract, getFingerprint, registerCustomAction } from '@antithesishq/bombadil/browser';
 
 const failure = extract((state) =>
   state.document.documentElement?.getAttribute('data-device-settings-failure')
 );
 export const noSettingsProbeFailed = always(() => !failure.current);
+
+export function clickTarget(element) {
+  const rect = element?.getBoundingClientRect();
+  if (!rect?.width || !rect.height) {
+    return null;
+  }
+  const fingerprint = getFingerprint(element);
+  if (fingerprint.role === 'tab') {
+    fingerprint.id = null;
+  }
+  return {
+    Click: {
+      fingerprint,
+      point: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+    },
+  };
+}
 
 export function settingsUI(document, window, sample = 2) {
   const settle = () => new Promise((done) => window.setTimeout(done, 20));

@@ -14,3 +14,13 @@ The launcher builds the native Windows test app and opens an isolated copy of th
 [The specification entry point](specs/index.ts) exports the generators and properties. [Shared controls](specs/support.ts) provide DOM actions for inputs such as numeric fields. The launcher copies the whole specification directory so relative imports resolve inside the container.
 
 The launcher verifies that the backup copy is byte-for-byte unchanged. It prints the directory containing the copy and `bombadil.trace`. Pass the trace path as a fourth argument to replay the same campaign on a new copy. Use a trace from the same specification revision. The [native round trip](../../README.md#deterministic-alb-round-trips) exercises save, reopen, and file verification.
+
+## Mixed patch and Device Settings round trip
+
+```powershell
+node frontend/bombadil/run.mjs --mixed <ALB> <Linux Bombadil executable> <CA bundle>
+```
+
+The [mixed specification](specs/mixed.ts) needs an ALB with at least two readable patches and a Headphone Volume setting. Bombadil edits the first patch name and Headphone Volume across the two screens. It checks that **Keep editing** preserves both drafts, **Discard changes** restores both original values, and **Save to File** persists both values after reopening. It also checks that the second patch stays unchanged when switching memories.
+
+The launcher creates a separate disposable ALB and uses core to read the expected values from its baseline. After the campaign, core decodes the saved ALB and verifies both edited values, the complete file, and the original recovery copy. Pass a mixed trace as the fourth argument after the three input paths.
