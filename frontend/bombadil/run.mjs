@@ -10,12 +10,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
-const mixed = args[0] === '--mixed';
-const [source, bombadil, certificates, replay] = mixed ? args.slice(1) : args;
+const campaign = ['--mixed', '--keyboard'].includes(args[0]) ? args.shift() : null;
+const mixed = campaign === '--mixed';
+const [source, bombadil, certificates, replay] = args;
+const specification =
+  {
+    '--mixed': 'mixed.ts',
+    '--keyboard': 'keyboard.ts',
+  }[campaign] ?? 'index.ts';
 assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
 assert(
   source && bombadil && certificates,
-  'Usage: node frontend/bombadil/run.mjs [--mixed] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
 );
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -79,6 +85,7 @@ const app = spawn(executable, [], {
     ...process.env,
     BIR200_TEST_ALB: fixture,
     BIR200_TEST_CDP_PORT: String(port),
+    BIR200_TEST_DELAY_PICKER: campaign === '--keyboard' ? '1' : '',
     BIR200_TEST_WEBVIEW_PROFILE: join(directory, 'webview'),
   },
 });
@@ -158,11 +165,11 @@ try {
       '--instrument-javascript=',
       ...(replay
         ? ['--reproduce', '/work/replay.trace']
-        : ['--time-limit', mixed ? '35s' : '90s', '--exit-on-violation']),
+        : ['--time-limit', campaign ? '35s' : '90s', '--exit-on-violation']),
       '--output-path',
       '/work/bombadil.trace',
       url,
-      mixed ? '/work/specs/mixed.ts' : '/work/specs/index.ts',
+      `/work/specs/${specification}`,
     ],
     { stdio: 'inherit' }
   );

@@ -1,4 +1,4 @@
-import { Activity, useState } from 'react';
+import { Activity, useEffect, useRef, useState } from 'react';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
@@ -26,6 +26,8 @@ const railTooltipEvents = { hover: true, focus: true, touch: false };
 
 export function DesktopShell() {
   const [screen, setScreen] = useState<(typeof destinations)[number]['id']>('patches');
+  const openBackupButton = useRef<HTMLButtonElement>(null);
+  const restoreOpenBackupFocus = useRef(false);
   const {
     bank,
     backupRevision,
@@ -48,6 +50,20 @@ export function DesktopShell() {
     save,
   } = useBankFileSession();
 
+  useEffect(() => {
+    if (restoreOpenBackupFocus.current && !confirmation && !operation) {
+      restoreOpenBackupFocus.current = false;
+      openBackupButton.current?.focus();
+    }
+  }, [confirmation, operation]);
+
+  function handleDiscard() {
+    if (confirmation === 'file') {
+      restoreOpenBackupFocus.current = true;
+    }
+    confirmDiscard();
+  }
+
   return (
     <AppShell className={styles.shell} header={header}>
       <AppShell.Header className={styles.workspaceToolbar}>
@@ -64,6 +80,7 @@ export function DesktopShell() {
         ) : null}
         <div className={styles.toolbarActions}>
           <Button
+            ref={openBackupButton}
             variant="default"
             loading={operation === 'file'}
             disabled={Boolean(operation)}
@@ -176,7 +193,7 @@ export function DesktopShell() {
           <Button variant="default" data-autofocus onClick={cancelConfirmation}>
             Keep editing
           </Button>
-          <Button onClick={confirmDiscard}>
+          <Button onClick={handleDiscard}>
             {confirmation === 'close' ? 'Discard and close' : 'Discard changes'}
           </Button>
         </div>

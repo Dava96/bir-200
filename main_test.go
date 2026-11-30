@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/Dava96/bir-200/internal/bankfile"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -20,7 +21,14 @@ func TestMain(m *testing.M) {
 	if port == "" || profile == "" {
 		log.Fatal("the runner must supply a debug port and isolated WebView profile")
 	}
-	editor := bankfile.NewServiceWithPicker(func() (string, error) { return fixture, nil })
+	const pickerDelay = 200 * time.Millisecond
+	delayPicker := os.Getenv("BIR200_TEST_DELAY_PICKER") == "1"
+	editor := bankfile.NewServiceWithPicker(func() (string, error) {
+		if delayPicker {
+			time.Sleep(pickerDelay)
+		}
+		return fixture, nil
+	})
 	go func() {
 		var command [1]byte
 		if _, err := os.Stdin.Read(command[:]); err == nil {

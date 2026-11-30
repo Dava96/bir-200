@@ -24,3 +24,13 @@ node frontend/bombadil/run.mjs --mixed <ALB> <Linux Bombadil executable> <CA bun
 The [mixed specification](specs/mixed.ts) needs an ALB with at least two readable patches and a Headphone Volume setting. Bombadil edits the first patch name and Headphone Volume across the two screens. It checks that **Keep editing** preserves both drafts, **Discard changes** restores both original values, and **Save to File** persists both values after reopening. It also checks that the second patch stays unchanged when switching memories.
 
 The launcher creates a separate disposable ALB and uses core to read the expected values from its baseline. After the campaign, core decodes the saved ALB and verifies both edited values, the complete file, and the original recovery copy. Pass a mixed trace as the fourth argument after the three input paths.
+
+## Keyboard and focus
+
+```powershell
+node frontend/bombadil/run.mjs --keyboard <ALB> <Linux Bombadil executable> <CA bundle>
+```
+
+The [keyboard specification](specs/keyboard.ts) drives WebView2 with Bombadil's `TypeText` and `PressKey` actions. On Headphone Volume, it checks that Enter commits the value, Escape restores the last committed draft, and Tab moves focus to Headphone Surround and commits on blur. It also checks the discard dialog's initial focus, Tab containment, and whether focus returns to **Open backup** after **Keep editing**, **Escape**, and **Discard changes**.
+
+This campaign delays the test picker so **Open backup** stays disabled long enough to exercise focus restoration after reopening. It leaves the disposable ALB unchanged. Pass a keyboard trace after the three input paths to replay it.
