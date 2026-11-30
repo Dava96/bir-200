@@ -182,7 +182,7 @@ async function main() {
   if (!coreDirectory || !existsSync(join(coreDirectory, 'tools', 'patch-roundtrip'))) {
     throw new Error('Set BIR200_CORE_DIR to a core checkout that contains tools/patch-roundtrip.');
   }
-  run('go', ['build', '-o', core, './tools/patch-roundtrip'], coreDirectory);
+  run('go', ['build', '-buildvcs=false', '-o', core, './tools/patch-roundtrip'], coreDirectory);
   run('go', ['test', '-c', '-tags', 'production', '-o', editor, '.'], root);
 
   const failures = [];

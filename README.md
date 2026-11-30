@@ -25,17 +25,18 @@ Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite 
 
 ## Deterministic patch round trips
 
-Run the Windows desktop test with an isolated WebView profile and disposable ALB files. Set `BIR200_CORE_DIR` to a core checkout that contains the shared matrix and verifier. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.
+Run the Windows desktop test with an isolated WebView profile and disposable ALB files. The runner uses the pinned Core module. Set `BIR200_CORE_DIR` to use a local Core checkout. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.
 
 ```powershell
-$env:BIR200_CORE_DIR = 'C:/path/to/bir-200-core'
 wails3 task test:roundtrip
 node frontend/roundtrip/run.mjs --domain eq --profile full
 ```
 
 The domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
 
-The **Patch round-trip tests** workflow runs the domains in separate Windows jobs. Supply an exact core commit for a reproducible cross-repository run. To test a physical pedal, capture its backup using the core tool, pass its path to the desktop runner with `--baseline`, then use the core hardware verifier on the resulting domain directory. See the [core tool instructions](https://github.com/Dava96/bir-200-core/tree/main/tools/patch-roundtrip).
+The **Patch round-trip tests** workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. For a manual hosted run, select the profile and optionally supply a different Core revision.
+
+To run the hardware mode, connect the IR-200 to a Windows x64 runner labeled `ir200`. Run the agent in an interactive Windows session with WebView2, the BOSS MIDI driver, and a C/C++ compiler for CGO available. From **Actions → Patch round-trip tests**, dispatch from `main` with **hardware** enabled and leave **core_ref** empty. The job captures the pedal, edits and reopens the desktop files, then loads, independently verifies, and restores each domain in sequence. Backups stay under `%LOCALAPPDATA%\BIR-200\hardware-tests` on the runner. See the [Core tool instructions](https://github.com/Dava96/bir-200-core/tree/main/tools/patch-roundtrip).
 
 ## CI and releases
 

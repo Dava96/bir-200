@@ -5,6 +5,10 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:
+    secrets:
+      CORE_READ_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       core_ref:
@@ -43,7 +47,7 @@ jobs:
     env:
       GOPRIVATE: github.com/Dava96/bir-200-core
       BIR200_TEST_DOMAIN: ${{ matrix.domain }}
-      BIR200_TEST_PROFILE: ${{ inputs.profile || (github.event_name == 'push' && 'full' || 'smoke') }}
+      BIR200_TEST_PROFILE: ${{ inputs.profile || (github.event_name == 'push' && github.ref_type == 'branch' && 'full' || 'smoke') }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -113,7 +117,7 @@ jobs:
           $runner = Join-Path $env:RUNNER_TEMP 'patch-roundtrip.exe'
           $baseline = Join-Path $output 'original.alb'
           Push-Location -LiteralPath $env:BIR200_CORE_DIR
-          go build -tags roundtrip_hardware -o $runner ./tools/patch-roundtrip
+          go build -buildvcs=false -tags roundtrip_hardware -o $runner ./tools/patch-roundtrip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
 
