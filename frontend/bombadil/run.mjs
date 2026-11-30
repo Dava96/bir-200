@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,11 +9,19 @@ import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const [source, bombadil, certificates, replay] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const campaign = ['--mixed', '--keyboard'].includes(args[0]) ? args.shift() : null;
+const mixed = campaign === '--mixed';
+const [source, bombadil, certificates, replay] = args;
+const specification =
+  {
+    '--mixed': 'mixed.ts',
+    '--keyboard': 'keyboard.ts',
+  }[campaign] ?? 'index.ts';
 assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
 assert(
   source && bombadil && certificates,
-  'Usage: node frontend/bombadil/run.mjs <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
 );
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -23,19 +31,23 @@ const fixture = join(directory, 'settings.alb');
 const executable = join(directory, 'desktop.exe');
 const baseline = readFileSync(resolve(source));
 copyFileSync(resolve(source), fixture);
+if (mixed) {
+  copyFileSync(fixture, join(directory, 'baseline.alb'));
+}
 copyFileSync(resolve(bombadil), join(directory, 'bombadil'));
 copyFileSync(resolve(certificates), join(directory, 'ca-bundle.crt'));
 copyFileSync(join(suite, 'relay.mjs'), join(directory, 'relay.mjs'));
-copyFileSync(join(suite, 'device-settings.ts'), join(directory, 'device-settings.ts'));
+cpSync(join(suite, 'specs'), join(directory, 'specs'), { recursive: true });
 if (replay) {
   copyFileSync(resolve(replay), join(directory, 'replay.trace'));
 }
 process.stdout.write(`Bombadil artifacts: ${directory}\n`);
 
-function run(command, args, capture = false) {
+function run(command, args, capture = false, env = process.env) {
   const result = spawnSync(command, args, {
     cwd: root,
     encoding: 'utf8',
+    env,
     stdio: ['ignore', capture ? 'pipe' : 'inherit', 'inherit'],
   });
   if (result.error) {
@@ -48,6 +60,18 @@ function run(command, args, capture = false) {
 run('wails3', ['task', 'frontend:build']);
 run('go', ['test', '-c', '-o', executable, '.']);
 
+function checkMixedALB(prepare) {
+  run(executable, ['-test.run=^TestBombadilMixedALB$', '-test.v'], false, {
+    ...process.env,
+    BIR200_TEST_ALB: '',
+    BIR200_BOMBADIL_MIXED_DIR: directory,
+    BIR200_BOMBADIL_PREPARE: prepare ? '1' : '',
+  });
+}
+
+if (mixed) {
+  checkMixedALB(true);
+}
 const socket = createServer().listen(0, '127.0.0.1');
 await once(socket, 'listening');
 const { port } = socket.address();
@@ -61,6 +85,7 @@ const app = spawn(executable, [], {
     ...process.env,
     BIR200_TEST_ALB: fixture,
     BIR200_TEST_CDP_PORT: String(port),
+    BIR200_TEST_DELAY_PICKER: campaign === '--keyboard' ? '1' : '',
     BIR200_TEST_WEBVIEW_PROFILE: join(directory, 'webview'),
   },
 });
@@ -140,21 +165,25 @@ try {
       '--instrument-javascript=',
       ...(replay
         ? ['--reproduce', '/work/replay.trace']
-        : ['--time-limit', '60s', '--exit-on-violation']),
+        : ['--time-limit', campaign ? '35s' : '90s', '--exit-on-violation']),
       '--output-path',
       '/work/bombadil.trace',
       url,
-      '/work/device-settings.ts',
+      `/work/specs/${specification}`,
     ],
     { stdio: 'inherit' }
   );
   const [status] = await once(tester, 'exit');
   assert.equal(status, 0, 'Bombadil exit status');
-  assert(
-    readFileSync(fixture).equals(baseline),
-    'The reversible campaign changed the disposable ALB'
-  );
-  process.stdout.write('Disposable ALB is byte-for-byte unchanged.\n');
+  if (mixed) {
+    checkMixedALB(false);
+  } else {
+    assert(
+      readFileSync(fixture).equals(baseline),
+      'The reversible campaign changed the disposable ALB'
+    );
+    process.stdout.write('Disposable ALB is byte-for-byte unchanged.\n');
+  }
 } finally {
   control?.destroy();
   try {
