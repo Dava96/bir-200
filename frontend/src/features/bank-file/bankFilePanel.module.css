@@ -29,7 +29,6 @@
 }
 
 .unsavedStatus {
-  flex: none;
   color: color-mix(in srgb, var(--editor-accent) 40%, var(--editor-text));
   font-size: 13px;
 }
@@ -87,7 +86,10 @@
 }
 
 .patchHeading h2 {
+  display: flex;
   min-width: 0;
+  align-items: baseline;
+  gap: calc(5px + 0.25em);
   overflow-wrap: anywhere;
   font-size: clamp(19px, 2.7vw, 30px);
   line-height: 1.15;
@@ -96,7 +98,36 @@
 }
 
 .patchHeading .memoryNumber {
-  margin-right: 5px;
+  flex: none;
+}
+
+.patchNameButton,
+.patchNameField {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+.patchNameButton {
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.patchNameField {
+  field-sizing: content;
+  min-width: min(7ch, 100%);
+}
+
+.patchNameField:focus,
+.patchNameButton:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--editor-text);
+  outline-offset: 3px;
 }
 
 .emptyEditor h2 {

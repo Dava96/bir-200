@@ -83,6 +83,35 @@
   background: var(--editor-selected);
 }
 
+.patchRow[draggable='true'] {
+  cursor: grab;
+}
+
+.patchRow[data-drop-target='true'] {
+  outline: 2px solid var(--editor-text);
+  outline-offset: -2px;
+  background: var(--editor-selected);
+}
+
+.patchListHeading button[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+@media (590px < width <= 800px) {
+  .patchListHeading {
+    padding-inline: 11px;
+  }
+
+  .patchCount {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 590px) {
   .patchList {
     border-right: 0;

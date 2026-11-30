@@ -4,12 +4,14 @@ import type {
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 
 type PatchSections = Omit<PatchEdit, 'memory'>;
-export type PatchSection = keyof PatchSections;
+export type PatchEditSection = keyof PatchSections;
+export type PatchSection = Exclude<PatchEditSection, 'name'>;
 export type PatchDrafts = Partial<Record<number, PatchEdit>>;
 export type PatchDetails = { view: PatchView } | { error: string };
 export type PatchDetailsByMemory = Partial<Record<number, PatchDetails>>;
 
 const emptySections: PatchSections = {
+  name: null,
   amp: null,
   cab: null,
   noise: null,
@@ -18,7 +20,7 @@ const emptySections: PatchSections = {
   ambience: null,
 };
 
-export function updatePatchDraft<Section extends PatchSection>(
+export function updatePatchDraft<Section extends PatchEditSection>(
   drafts: PatchDrafts,
   memory: number,
   original: PatchView,

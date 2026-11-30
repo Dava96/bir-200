@@ -7,7 +7,8 @@ import { Mode } from '../../../bindings/github.com/Dava96/bir-200-core/ambience/
 import type { PatchView } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { AmpEditor } from './amp/AmpEditor';
 import { CabEditor } from './cabinet/CabEditor';
-import { memoryLabel, patchName, PatchList } from './patch-list/PatchList';
+import { memoryLabel, PatchList } from './patch-list/PatchList';
+import { PatchNameInput } from './patch-list/PatchNameInput';
 import { ResponseGraph } from './response/ResponseGraph';
 import { SignalChain, type SignalBlock } from './signal-chain/SignalChain';
 import { AmbienceEditor, EQEditor, LoopEditor, NoiseEditor } from './signal-chain/SignalInspector';
@@ -120,8 +121,18 @@ function PatchInspector({
 }
 
 function PatchWorkspace({ editor, openFile }: Props) {
-  const { options, selected, dirty, view, patchError, loadingPatch, pending, retryPatch, opening } =
-    editor;
+  const {
+    options,
+    selected,
+    dirty,
+    view,
+    patchError,
+    loadingPatch,
+    pending,
+    retryPatch,
+    opening,
+    nameLimits,
+  } = editor;
   const [block, setBlock] = useState(initialBlock);
   const [showResponse, setShowResponse] = useState(false);
   const [storedChainHeight, setStoredChainHeight] = useLocalStorage<number>({
@@ -155,7 +166,7 @@ function PatchWorkspace({ editor, openFile }: Props) {
     };
   }
 
-  if (!options || !selected) {
+  if (!options || !selected || !nameLimits) {
     return (
       <div className={styles.emptyEditor}>
         <h2>{options ? 'No patches in this backup' : 'Open an IR-200 backup'}</h2>
@@ -176,8 +187,14 @@ function PatchWorkspace({ editor, openFile }: Props) {
     <>
       <div className={styles.patchHeading}>
         <h2>
-          <span className={styles.memoryNumber}>{memoryLabel(selected.memory)}</span>{' '}
-          {patchName(selected)}
+          <span className={styles.memoryNumber}>{memoryLabel(selected.slot)}</span>
+          <PatchNameInput
+            key={selected.memory}
+            name={selected.name}
+            limits={nameLimits}
+            disabled={editor.disabled || !view}
+            onChange={(name) => editor.edit('name', name)}
+          />
         </h2>
         <output className={styles.unsavedStatus}>{dirty ? 'Unsaved changes' : ''}</output>
         <Button
@@ -275,7 +292,9 @@ export function BankFilePanel({ editor, openFile }: Props) {
         selected={editor.selected?.memory ?? null}
         isPatchDirty={editor.isPatchDirty}
         onSelect={editor.selectPatch}
+        onMove={editor.movePatch}
         disabled={editor.pending}
+        readOnly={editor.disabled}
       />
       <section className={styles.workspaceEditor} aria-label="Patch editor">
         <PatchWorkspace key={editor.backupPath} editor={editor} openFile={openFile} />

@@ -2,6 +2,7 @@ package bankfile
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,6 +21,65 @@ import (
 	"github.com/Dava96/bir-200-core/onboardfootswitch"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
+
+func TestSaveMovesWholePatchWithItsEditsAndReopens(t *testing.T) {
+	s, _ := testSession(t)
+	const marker = "UNKNOWN%BLOCK"
+	first := s.file.UserPatch[0]
+	first[marker] = []string{"FE"}
+	second := maps.Clone(first)
+	second[marker] = []string{"AB"}
+	third := maps.Clone(first)
+	third[marker] = []string{"CD"}
+	s.file.UserPatch = append(s.file.UserPatch, second, third)
+	original, err := s.file.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const filePermissions = 0600
+	if err := os.WriteFile(s.path, original, filePermissions); err != nil {
+		t.Fatal(err)
+	}
+	editor := &Service{}
+	if _, err := editor.open(s.path, false); err != nil {
+		t.Fatal(err)
+	}
+	name := "Bright Lead #123"
+	edits := []PatchEdit{{Memory: 1, Name: &name, Amp: &AmpSettings{Gain: amp.MaxGain}}}
+	for _, order := range [][]int{{1, 1, 2}, {1, 2}} {
+		result, err := editor.Save(edits, order)
+		if err != nil || result.Failure == "" || result.RecoveryPath != "" ||
+			!bytes.Equal(readTestFile(t, s.path), original) {
+			t.Fatalf("invalid order %v changed the backup: %+v, %v", order, result, err)
+		}
+	}
+	invalidName := "É"
+	result, err := editor.Save([]PatchEdit{{Memory: 1, Name: &invalidName}}, []int{2, 3, 1})
+	if err != nil || result.Failure == "" || !bytes.Equal(readTestFile(t, s.path), original) {
+		t.Fatalf("invalid name changed the backup: %+v, %v", result, err)
+	}
+	result, err = editor.Save(edits, []int{2, 3, 1})
+	if err != nil || result.Failure != "" || result.Patches[2].Name != name {
+		t.Fatalf("save failed: %+v, %v", result, err)
+	}
+	if !bytes.Equal(readTestFile(t, result.RecoveryPath), original) {
+		t.Fatal("recovery copy changed")
+	}
+	reopened := &Service{}
+	summary, err := reopened.open(s.path, false)
+	if err != nil || summary.Patches[2].Name != name || summary.Patches[0].Name != "" {
+		t.Fatalf("name did not follow patch after reopening: %+v, %v", summary, err)
+	}
+	view, err := reopened.Patch(3)
+	if err != nil || view.Amp == nil || view.Amp.Gain != amp.MaxGain {
+		t.Fatalf("gain did not follow patch after reopening: %+v, %v", view, err)
+	}
+	for index, want := range []string{"AB", "CD", "FE"} {
+		if got := reopened.current.file.UserPatch[index][marker]; len(got) != 1 || got[0] != want {
+			t.Fatalf("memory %d: preserved block = %v, want %s", index+1, got, want)
+		}
+	}
+}
 
 func testSession(t *testing.T) (*session, []byte) {
 	t.Helper()
@@ -74,12 +134,12 @@ func TestReadPatchReportsUnsupportedCabinetLink(t *testing.T) {
 func TestSaveRetainsTheSessionOpeningSnapshot(t *testing.T) {
 	s, original := testSession(t)
 	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
-	if err := s.save(edits); err != nil {
+	if err := s.save(edits, nil); err != nil {
 		t.Fatal(err)
 	}
 	recovery := s.recoveryPath
 	edits[0].Amp.Gain = amp.MaxGain - 1
-	if err := s.save(edits); err != nil {
+	if err := s.save(edits, nil); err != nil {
 		t.Fatal(err)
 	}
 	if s.recoveryPath != recovery || !bytes.Equal(readTestFile(t, recovery), original) {
@@ -126,7 +186,7 @@ func assertSaveRejectsInvalidEdit(t *testing.T, domain string, edit PatchEdit) {
 	edit.Memory = memory
 	result, err := editor.Save([]PatchEdit{
 		{Memory: memory, Amp: &AmpSettings{Gain: amp.MaxGain}}, edit,
-	})
+	}, nil)
 	if err != nil || !strings.Contains(result.Failure, domain+":") {
 		t.Fatalf("expected a %s save failure, got %+v, %v", domain, result, err)
 	}
@@ -146,7 +206,7 @@ func TestServiceOpensRecoveryCopyReadOnly(t *testing.T) {
 	s, original := testSession(t)
 	editor := &Service{current: s}
 	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
-	result, err := editor.Save(edits)
+	result, err := editor.Save(edits, nil)
 	if err != nil || result.Failure != "" {
 		t.Fatalf("save failed: %v, %s", err, result.Failure)
 	}
@@ -170,7 +230,7 @@ func TestServiceOpensRecoveryCopyReadOnly(t *testing.T) {
 	if err != nil || view.Amp == nil || view.Amp.Gain != 0 {
 		t.Fatalf("recovery did not reopen the original patch: %v, %v", view, err)
 	}
-	if _, err := editor.Save(edits); err == nil {
+	if _, err := editor.Save(edits, nil); err == nil {
 		t.Fatal("saved to a read-only recovery session")
 	}
 	if !bytes.Equal(readTestFile(t, result.RecoveryPath), original) ||
@@ -187,7 +247,7 @@ func TestServiceSavePreservesExternalChanges(t *testing.T) {
 	if err := os.WriteFile(s.path, external, filePermissions); err != nil {
 		t.Fatal(err)
 	}
-	result, err := editor.Save([]PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}})
+	result, err := editor.Save([]PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}, nil)
 	if err != nil || !strings.Contains(result.Failure, "Reopen it before saving") {
 		t.Fatalf("expected a reopen message after an external change: %v, %s", err, result.Failure)
 	}
@@ -212,7 +272,7 @@ func TestOpeningBackupRequiresCloseApproval(t *testing.T) {
 		t.Fatal("the renderer must approve closing after opening a backup")
 	}
 	edits := []PatchEdit{{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}}}
-	result, err := editor.Save(edits)
+	result, err := editor.Save(edits, nil)
 	if err != nil || result.Failure != "" {
 		t.Fatalf("save failed: %v, %s", err, result.Failure)
 	}
