@@ -24,6 +24,7 @@ type Summary struct {
 	Path        string           `json:"path"`
 	ReadOnly    bool             `json:"readOnly"`
 	Patches     []PatchRow       `json:"patches"`
+	PatchNames  PatchNameLimits  `json:"patchNames"`
 	CabOptions  []CabOption      `json:"cabOptions"`
 	AmpModels   []AmpOption      `json:"ampModels"`
 	GainModes   []GainModeOption `json:"gainModes"`
@@ -106,16 +107,18 @@ func (s *Service) Patch(memory int) (*PatchView, error) {
 	return readPatch(patch), nil
 }
 
-func (s *Service) Save(edits []PatchEdit) (SaveResult, error) {
+func (s *Service) Save(edits []PatchEdit, order []int) (SaveResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current == nil || s.current.readOnly {
 		return SaveResult{}, fmt.Errorf("open an editable backup first")
 	}
-	err := s.current.save(edits)
+	err := s.current.save(edits, order)
 	result := SaveResult{RecoveryPath: s.current.recoveryPath}
 	if err != nil {
 		result.Failure = err.Error()
+	} else {
+		result.Patches = s.current.patchRows()
 	}
 	return result, nil
 }

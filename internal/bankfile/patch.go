@@ -2,12 +2,34 @@ package bankfile
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
 )
 
+type PatchNameLimits struct {
+	MaxLength  int    `json:"maxLength"`
+	Characters string `json:"characters"`
+}
+
+var patchNames = patchNameLimits()
+
+func patchNameLimits() PatchNameLimits {
+	const asciiSize = 128
+	var patch bank.Patch
+	var characters strings.Builder
+	for value := range asciiSize {
+		character := string(rune(value))
+		if patch.SetName(character) == nil {
+			characters.WriteString(character)
+		}
+	}
+	return PatchNameLimits{MaxLength: bank.NameSize, Characters: characters.String()}
+}
+
 type PatchView struct {
+	Name         string            `json:"name"`
 	Amp          *AmpSettings      `json:"amp"`
 	Cab          *CabSettings      `json:"cab"`
 	Noise        *NoiseSettings    `json:"noise"`
@@ -21,6 +43,7 @@ type PatchView struct {
 
 type PatchEdit struct {
 	Memory   int               `json:"memory"`
+	Name     *string           `json:"name"`
 	Amp      *AmpSettings      `json:"amp"`
 	Cab      *CabSettings      `json:"cab"`
 	Noise    *NoiseSettings    `json:"noise"`
@@ -31,6 +54,7 @@ type PatchEdit struct {
 
 func readPatch(patch *bank.Patch) *PatchView {
 	view := &PatchView{SignalErrors: make(map[string]string)}
+	view.Name, _ = patch.Name()
 	var err error
 	view.Amp, err = readAmp(patch.Amp())
 	if err != nil {
@@ -63,6 +87,11 @@ func (edit PatchEdit) apply(file *backup.File) error {
 	patch, err := file.Patch(edit.Memory)
 	if err != nil {
 		return err
+	}
+	if edit.Name != nil {
+		if err := patch.SetName(*edit.Name); err != nil {
+			return fmt.Errorf("patch name: %w", err)
+		}
 	}
 	if edit.Amp != nil {
 		if err := edit.Amp.apply(patch.Amp()); err != nil {

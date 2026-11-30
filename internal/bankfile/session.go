@@ -26,11 +26,12 @@ type PatchRow struct {
 }
 
 type SaveResult struct {
-	RecoveryPath string `json:"recoveryPath"`
-	Failure      string `json:"failure"`
+	RecoveryPath string     `json:"recoveryPath"`
+	Failure      string     `json:"failure"`
+	Patches      []PatchRow `json:"patches"`
 }
 
-func (s *session) summary() *Summary {
+func (s *session) patchRows() []PatchRow {
 	patches := make([]PatchRow, 0, len(s.file.UserPatch))
 	for i := range s.file.UserPatch {
 		memory := i + 1
@@ -40,12 +41,17 @@ func (s *session) summary() *Summary {
 		}
 		patches = append(patches, PatchRow{Memory: memory, Name: name})
 	}
+	return patches
+}
+
+func (s *session) summary() *Summary {
 	return &Summary{
 		Signal:      signalOptions(),
 		Name:        filepath.Base(s.path),
 		Path:        s.path,
 		ReadOnly:    s.readOnly,
-		Patches:     patches,
+		Patches:     s.patchRows(),
+		PatchNames:  patchNames,
 		CabOptions:  cabinetOptions(s.file),
 		AmpModels:   ampModels,
 		GainModes:   gainModes,
@@ -55,8 +61,8 @@ func (s *session) summary() *Summary {
 	}
 }
 
-func (s *session) save(edits []PatchEdit) error {
-	if len(edits) == 0 {
+func (s *session) save(edits []PatchEdit, order []int) error {
+	if len(edits) == 0 && len(order) == 0 {
 		return nil
 	}
 	next := *s.file
@@ -65,6 +71,21 @@ func (s *session) save(edits []PatchEdit) error {
 		if err := edit.apply(&next); err != nil {
 			return fmt.Errorf("memory %03d: %w", edit.Memory, err)
 		}
+	}
+	if len(order) != 0 {
+		if len(order) != len(next.UserPatch) {
+			return fmt.Errorf("patch order must include every memory")
+		}
+		seen := make([]bool, len(order))
+		reordered := slices.Clone(next.UserPatch)
+		for slot, memory := range order {
+			if memory < 1 || memory > len(order) || seen[memory-1] {
+				return fmt.Errorf("invalid or repeated memory %d in patch order", memory)
+			}
+			seen[memory-1] = true
+			reordered[slot] = next.UserPatch[memory-1]
+		}
+		next.UserPatch = reordered
 	}
 	var recovery *backup.RecoveryCopy
 	if s.recoveryPath == "" {

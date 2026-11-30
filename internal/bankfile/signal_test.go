@@ -42,7 +42,7 @@ func TestSaveSignalChainDraft(t *testing.T) {
 	}
 	edits.EQ.A.Graphic = true
 	edits.EQ.A.Values["band31Hz5"] = graphicGain
-	if err := s.save([]PatchEdit{edits}); err != nil {
+	if err := s.save([]PatchEdit{edits}, nil); err != nil {
 		t.Fatal(err)
 	}
 	saved, err := backup.Decode(readTestFile(t, s.path))
@@ -70,7 +70,7 @@ func TestSaveRejectsInvalidAmbienceTime(t *testing.T) {
 	step := int(ambience.TimeStep.Milliseconds())
 	for _, timeMS := range []int{minimum - step, maximum + step, minimum + step/2} {
 		s, original := testSession(t)
-		err := s.save([]PatchEdit{{Memory: 1, Ambience: &AmbienceSettings{TimeMS: timeMS}}})
+		err := s.save([]PatchEdit{{Memory: 1, Ambience: &AmbienceSettings{TimeMS: timeMS}}}, nil)
 		if err == nil {
 			t.Fatalf("saved invalid ambience time %d ms", timeMS)
 		}
