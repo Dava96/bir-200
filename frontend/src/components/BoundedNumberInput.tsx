@@ -11,7 +11,7 @@ const inputOrder: NumberInputProps['inputWrapperOrder'] = [
 
 type Props = Pick<
   NumberInputProps,
-  'aria-label' | 'description' | 'disabled' | 'label' | 'size'
+  'aria-describedby' | 'aria-label' | 'description' | 'disabled' | 'label' | 'size'
 > & {
   value: number;
   min: number;
@@ -28,6 +28,7 @@ export function BoundedNumberInput({
   step = 1,
   decimalScale = 0,
   onChange,
+  'aria-describedby': descriptionId,
   ...inputProps
 }: Props) {
   const [entry, setEntry] = useState<{ base: number; text: string; invalid: boolean } | null>(null);
@@ -39,6 +40,8 @@ export function BoundedNumberInput({
   const errorId = useId();
   const invalid = current?.invalid;
   const errorProps: NumberInputProps['errorProps'] = { id: errorId, role: 'alert' };
+  const attributes: NumberInputProps['attributes'] =
+    descriptionId && !invalid ? { input: { 'aria-describedby': descriptionId } } : undefined;
   const range = `${min.toFixed(decimalScale)}–${max.toFixed(decimalScale)}`;
   const message =
     step === 1 && decimalScale === 0
@@ -102,6 +105,7 @@ export function BoundedNumberInput({
       value={current?.text ?? value.toFixed(decimalScale)}
       error={invalid ? message : undefined}
       errorProps={errorProps}
+      attributes={attributes}
       onChange={changeEntry}
       onBlur={commitEntry}
       onKeyDown={handleKeyDown}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/cabinet"
+	"github.com/Dava96/bir-200-core/response/estimate"
 	"github.com/Dava96/bir-200/internal/bankfile"
 )
 
@@ -49,6 +50,57 @@ func TestEstimateUsesTheDraftAndCalibration(t *testing.T) {
 	}
 	if len(second.PathA.Points) == 0 {
 		t.Fatal("failed to build the combined path")
+	}
+}
+
+func TestAmpChangesCompareOneControlWithItsReference(t *testing.T) {
+	s := &Service{}
+	settings := bankfile.AmpSettings{
+		Model: int(amp.Natural), Gain: 90, Level: 75, Bass: 61, Middle: 50,
+		Treble: 75, GainMode: int(amp.GainMiddle), SoloLevel: 50,
+	}
+	changes, err := s.AmpChanges(&settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bass := changes["bass"]
+	gain := changes["gain"]
+	if bass.Reference != controlReference || gain.Reference != gainReference || len(bass.Trace.Points) == 0 {
+		t.Fatalf("unexpected bass or gain comparison: bass reference %d, gain reference %d, bass points %d",
+			bass.Reference, gain.Reference, len(bass.Trace.Points))
+	}
+	estimateAt := func(settings bankfile.AmpSettings) float64 {
+		t.Helper()
+		block, err := settings.Block()
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := estimate.Patch(block, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		db, ok := result.Amp.At(float64(bass.FrequencyHz))
+		if !ok {
+			t.Fatal("bass comparison frequency is unavailable")
+		}
+		return db
+	}
+	reference := settings
+	reference.Bass = controlReference
+	want := estimateAt(settings) - estimateAt(reference)
+	if bass.DB == nil || math.Abs(*bass.DB-want) > 1e-9 {
+		t.Fatalf("bass estimate = %v, want %g dB", bass.DB, want)
+	}
+	if level := changes["level"]; level.DB == nil || math.Abs(*level.DB-7.5) > .3 {
+		t.Fatalf("expected the calibrated Level 75 offset, got %v", level.DB)
+	}
+	if solo := changes["soloLevel"]; solo.DB != nil || solo.Trace.Note != "Solo off" {
+		t.Fatal("Solo level should be unavailable when Solo is off")
+	}
+	settings.Level = 0
+	changes, err = s.AmpChanges(&settings)
+	if err != nil || changes["level"].DB != nil || !changes["level"].Muted {
+		t.Fatalf("expected the mute state, got %v, %v", changes["level"], err)
 	}
 }
 

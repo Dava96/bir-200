@@ -21,6 +21,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.parameter-readout {
+  margin-top: 4px;
+  color: var(--mantine-color-text);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
 .parameter-thumb {
   border: 1px solid var(--mantine-color-dimmed);
   border-radius: 4px;

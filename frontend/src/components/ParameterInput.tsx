@@ -1,5 +1,5 @@
-import { type ChangeEvent, type PointerEvent, useCallback, useMemo, useRef } from 'react';
-import { Box, Slider } from '@mantine/core';
+import { type ChangeEvent, type PointerEvent, useCallback, useId, useMemo, useRef } from 'react';
+import { Box, Slider, VisuallyHidden } from '@mantine/core';
 import type { ControlStyle } from '../app/displayPreferences';
 import { BoundedNumberInput } from './BoundedNumberInput';
 import './parameterInput.css';
@@ -15,9 +15,18 @@ type Props = {
   onChange: (value: number) => void;
   disabled?: boolean;
   controlStyle: ControlStyle;
+  readout?: { text: string; description: string };
 };
 
-function Knob({ label, value, min = 0, max, onChange, disabled }: Omit<Props, 'controlStyle'>) {
+function Knob({
+  label,
+  value,
+  min = 0,
+  max,
+  onChange,
+  disabled,
+  descriptionId,
+}: Omit<Props, 'controlStyle' | 'readout'> & { descriptionId?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<{ pointerId: number; origin: number; value: number } | null>(null);
 
@@ -86,6 +95,7 @@ function Knob({ label, value, min = 0, max, onChange, disabled }: Omit<Props, 'c
         ref={input}
         type="range"
         aria-label={`${label} knob`}
+        aria-describedby={descriptionId}
         min={min}
         max={max}
         value={value}
@@ -104,8 +114,12 @@ export function ParameterInput({
   onChange,
   disabled,
   controlStyle,
+  readout,
 }: Props) {
   const knob = controlStyle === 'knobs';
+  const readoutId = useId();
+  const descriptionId = readout ? readoutId : undefined;
+  const thumbProps = useMemo(() => ({ 'aria-describedby': descriptionId }), [descriptionId]);
   return (
     <div className="parameter">
       <div className="parameter-label">{label}</div>
@@ -118,10 +132,12 @@ export function ParameterInput({
             max={max}
             onChange={onChange}
             disabled={disabled}
+            descriptionId={descriptionId}
           />
         ) : (
           <Slider
             thumbLabel={label}
+            thumbProps={thumbProps}
             value={value}
             min={min}
             max={max}
@@ -135,6 +151,7 @@ export function ParameterInput({
         )}
         <BoundedNumberInput
           aria-label={`${label} value`}
+          aria-describedby={descriptionId}
           min={min}
           max={max}
           size="xs"
@@ -143,6 +160,12 @@ export function ParameterInput({
           onChange={onChange}
         />
       </div>
+      {readout ? (
+        <div className="parameter-readout" id={readoutId} title={readout.description}>
+          <span aria-hidden>{readout.text}</span>
+          <VisuallyHidden>{readout.description}</VisuallyHidden>
+        </div>
+      ) : null}
     </div>
   );
 }

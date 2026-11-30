@@ -49,3 +49,7 @@
 .display-preview .parameter {
   max-width: 300px;
 }
+
+.display-amp-db .mantine-Switch-description {
+  color: var(--mantine-color-text);
+}

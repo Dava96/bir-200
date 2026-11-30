@@ -1,5 +1,5 @@
 import { useCallback, useId, useMemo, useState, type ChangeEvent, type PointerEvent } from 'react';
-import { SegmentedControl } from '@mantine/core';
+import { NativeSelect, SegmentedControl } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import type {
   AmpSettings,
@@ -9,6 +9,8 @@ import type {
   Point,
   Preview,
 } from '../../../../bindings/github.com/Dava96/bir-200/internal/responsepreview';
+import { useDisplayPreferences } from '../../../app/displayPreferences';
+import { ampChangeControls, type AmpControl, useAmpChanges } from '../amp/useAmpChanges';
 import { useResponseEstimate } from './useResponseEstimate';
 import styles from './ResponseGraph.module.css';
 
@@ -24,6 +26,7 @@ const probeInputStyle = { insetInlineStart: plotInset, width: `calc(100% - ${plo
 const defaultProbe = Math.round((Math.log(1000 / minimumHz) / frequencySpan) * probeSteps);
 const xTicks = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 const yTicks = [36, 12, 0, -24, -48, -72];
+const changeAxisStep = 6;
 const views = [
   { value: 'separate', label: 'Separate curves' },
   { value: 'pathA', label: 'Path A' },
@@ -44,7 +47,7 @@ function hasSharedCabinet(cab: CabSettings | null) {
   );
 }
 
-type View = 'separate' | 'pathA' | 'pathB';
+type View = 'separate' | 'pathA' | 'pathB' | `change:${AmpControl}`;
 type TraceKey = keyof Preview;
 
 const labels: Record<TraceKey, string> = {
@@ -61,6 +64,16 @@ const traceStyles: Record<TraceKey, string> = {
   pathA: styles.path,
   pathB: styles.path,
 };
+const changeViews = ampChangeControls.map(({ key, label }) => ({
+  value: `change:${key}`,
+  label: `${label} change`,
+}));
+const groupedViews = (base: typeof views) => [
+  { group: 'Patch response', items: base },
+  { group: 'Amp control change', items: changeViews },
+];
+const groupedPathViews = groupedViews(views);
+const groupedLinkedViews = groupedViews(linkedViews);
 
 function formatFrequency(hz: number, compact = false) {
   if (compact) {
@@ -124,6 +137,13 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
   const [probe, setProbe] = useState(defaultProbe);
   const { ref, width, height } = useElementSize<HTMLDivElement>();
   const { preview, failed } = useResponseEstimate(amp, cab);
+  const { showAmpDB } = useDisplayPreferences();
+  const showChangeViews = showAmpDB && amp !== null;
+  const control = showChangeViews
+    ? ampChangeControls.find(({ key }) => view === `change:${key}`)
+    : undefined;
+  const changes = useAmpChanges(control ? amp : null);
+  const change = control ? changes?.changes?.[control.key] : undefined;
 
   const windowWidth = width || 540;
   const windowHeight = height || 150;
@@ -132,17 +152,18 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
   const top = 13;
   const bottom = windowHeight - 24;
   const x = (hz: number) => left + (Math.log(hz / minimumHz) / frequencySpan) * (right - left);
-  const y = (db: number) => bottom - ((db - minimumDB) / (maximumDB - minimumDB)) * (bottom - top);
   const hz =
     probe === probeSteps ? maximumHz : minimumHz * Math.exp((probe / probeSteps) * frequencySpan);
   const probeX = x(hz);
   const probeTagStyle = useMemo(() => ({ left: probeX }), [probeX]);
   const frequencyLabel = formatFrequency(hz);
   const linked = hasSharedCabinet(cab);
-  const activeView = linked && view === 'pathB' ? 'pathA' : view;
+  const pathView = view === 'pathA' || view === 'pathB' ? view : 'separate';
+  const activeView = linked && pathView === 'pathB' ? 'pathA' : pathView;
+  const baseViews = linked ? linkedViews : views;
   const separateKeys: TraceKey[] = linked ? ['amp', 'cabA'] : ['amp', 'cabA', 'cabB'];
   const keys = activeView === 'separate' ? separateKeys : [activeView];
-  const traces = keys.map((key) => {
+  const combinedTraces = keys.map((key) => {
     const points = preview?.[key].points ?? [];
     return {
       key,
@@ -158,6 +179,32 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
       db: levelAt(points, hz),
     };
   });
+  const changePoints = change?.trace.points ?? [];
+  let changeExtent = changeAxisStep;
+  for (const point of changePoints) {
+    if (point.db !== null && point.hz >= minimumHz && point.hz <= maximumHz) {
+      changeExtent = Math.max(changeExtent, Math.abs(point.db));
+    }
+  }
+  const changeLimit = Math.ceil(changeExtent / changeAxisStep) * changeAxisStep;
+  const lowDB = control ? -changeLimit : minimumDB;
+  const highDB = control ? changeLimit : maximumDB;
+  const ticks = control ? [highDB, highDB / 2, 0, lowDB / 2, lowDB] : yTicks;
+  const y = (db: number) => bottom - ((db - lowDB) / (highDB - lowDB)) * (bottom - top);
+  const traces = control
+    ? [
+        {
+          key: control.key,
+          points: changePoints,
+          note: change?.trace.note,
+          color: styles.amp,
+          label: change ? `${control.label} vs ${change.reference}` : `${control.label} change`,
+          db: levelAt(changePoints, hz),
+        },
+      ]
+    : combinedTraces;
+  const isLoading = control ? !changes : !preview && !failed;
+  const loadFailed = control ? changes?.changes === null : failed;
   const hasData = traces.some(({ points }) => points.length > 0);
   const cursorDB = traces.find(({ db }) => db !== null)?.db;
   const valuePanelHeight = 12 + traces.length * 16;
@@ -177,8 +224,17 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
   const changeView = useCallback((value: string) => {
     if (value === 'separate' || value === 'pathA' || value === 'pathB') {
       setView(value);
+      return;
+    }
+    const choice = ampChangeControls.find(({ key }) => value === `change:${key}`);
+    if (choice) {
+      setView(`change:${choice.key}`);
     }
   }, []);
+  const changeSelectView = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => changeView(event.currentTarget.value),
+    [changeView]
+  );
 
   const inspect = useCallback(
     (event: PointerEvent<HTMLDivElement>) => {
@@ -206,14 +262,25 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
           <h3 id={title}>Response</h3>
           <span id={caption}>Estimated</span>
         </div>
-        <SegmentedControl
-          className={styles.views}
-          aria-label="Response view"
-          size="xs"
-          data={linked ? linkedViews : views}
-          value={activeView}
-          onChange={changeView}
-        />
+        {showChangeViews ? (
+          <NativeSelect
+            className={styles.viewSelect}
+            aria-label="Response view"
+            size="xs"
+            data={linked ? groupedLinkedViews : groupedPathViews}
+            value={control ? view : activeView}
+            onChange={changeSelectView}
+          />
+        ) : (
+          <SegmentedControl
+            className={styles.views}
+            aria-label="Response view"
+            size="xs"
+            data={baseViews}
+            value={activeView}
+            onChange={changeView}
+          />
+        )}
       </div>
       <div className={styles.plot} ref={ref} onPointerDown={inspect} onPointerMove={inspect}>
         <svg className={styles.canvas} viewBox={`0 0 ${windowWidth} ${windowHeight}`} aria-hidden>
@@ -222,7 +289,7 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
               <rect x={left} y={top} width={right - left} height={bottom - top} />
             </clipPath>
           </defs>
-          {yTicks.map((db) => (
+          {ticks.map((db) => (
             <g className={db === 0 ? styles.zero : undefined} key={db}>
               <line x1={left} x2={right} y1={y(db)} y2={y(db)} />
               <text x={left - 7} y={y(db) + 4} textAnchor="end">
@@ -297,11 +364,11 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
         ) : null}
         {!hasData ? (
           <output className={styles.overlay}>
-            {failed
+            {loadFailed
               ? 'Could not load response'
-              : preview
-                ? 'Response unavailable'
-                : 'Loading response…'}
+              : isLoading
+                ? 'Loading response…'
+                : change?.trace.note || 'Response unavailable'}
           </output>
         ) : null}
       </div>
@@ -314,7 +381,7 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
               {points.length === 0 && note ? <span>{note}</span> : null}
             </li>
           ))}
-          {cab?.linked ? (
+          {!control && cab?.linked ? (
             <li className={styles.linkState}>
               {linked ? 'Cabs linked' : 'Cabs linked · stored settings differ'}
             </li>

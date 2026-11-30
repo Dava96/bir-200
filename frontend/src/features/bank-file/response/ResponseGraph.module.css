@@ -52,6 +52,26 @@
   background: #101b22;
 }
 
+.viewSelect {
+  min-width: 0;
+  max-width: 55%;
+}
+
+.viewSelect select {
+  border-color: #6c8292;
+  color: #e9f0f6;
+  background: #101b22;
+}
+
+.viewSelect select:focus-visible {
+  outline: 2px solid var(--graph-focus);
+  outline-offset: 1px;
+}
+
+.viewSelect :global(.mantine-NativeSelect-section) {
+  color: var(--graph-label);
+}
+
 .views label:not([data-active]) {
   color: #bed0de;
 }

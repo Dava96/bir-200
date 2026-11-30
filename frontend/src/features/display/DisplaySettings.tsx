@@ -11,6 +11,7 @@ import {
   Radio,
   SegmentedControl,
   Stack,
+  Switch,
   Text,
   useMantineColorScheme,
 } from '@mantine/core';
@@ -83,8 +84,15 @@ export function DisplaySettings() {
   const [opened, { open, close }] = useDisclosure(false);
   const [previewValue, setPreviewValue] = useState(55);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
-  const { accent, customAccent, controlStyle, setAccent, setControlStyle } =
-    useDisplayPreferences();
+  const {
+    accent,
+    customAccent,
+    controlStyle,
+    showAmpDB,
+    setAccent,
+    setControlStyle,
+    setShowAmpDB,
+  } = useDisplayPreferences();
   const swatches = useMemo(
     () =>
       accentOptions.map(({ value, label }) => ({
@@ -150,6 +158,14 @@ export function DisplaySettings() {
               value={controlStyle}
               onChange={setControlStyle}
               fullWidth
+            />
+            <Switch
+              className="display-amp-db"
+              label="Show estimated amp dB changes"
+              aria-label="Show estimated amp dB changes"
+              description="Show estimates alongside pedal values. Open Response to see the full curves."
+              checked={showAmpDB}
+              onChange={(event) => setShowAmpDB(event.currentTarget.checked)}
             />
             <Paper
               className="display-preview"

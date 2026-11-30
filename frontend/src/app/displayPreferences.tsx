@@ -25,9 +25,11 @@ type DisplayPreferences = {
   accent: Accent;
   customAccent: string;
   controlStyle: ControlStyle;
+  showAmpDB: boolean;
   setAccent: (value: string) => void;
   setCustomAccent: (value: string) => void;
   setControlStyle: (value: ControlStyle) => void;
+  setShowAmpDB: (value: boolean) => void;
 };
 
 const DisplayContext = createContext<DisplayPreferences | null>(null);
@@ -50,6 +52,11 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
   const [storedControlStyle, setControlStyle] = useLocalStorage<ControlStyle>({
     key: 'bir-200-control-style',
     defaultValue: 'sliders',
+    getInitialValueInEffect: false,
+  });
+  const [storedShowAmpDB, setShowAmpDB] = useLocalStorage<boolean>({
+    key: 'bir-200-show-amp-db',
+    defaultValue: false,
     getInitialValueInEffect: false,
   });
   const requestedAccent = storedAccent === 'pink' ? 'custom' : storedAccent;
@@ -97,6 +104,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
       accent,
       customAccent,
       controlStyle,
+      showAmpDB: storedShowAmpDB === true,
       setAccent: setStoredAccent,
       setCustomAccent: (value) => {
         if (hexColour.test(value)) {
@@ -104,8 +112,18 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
         }
       },
       setControlStyle,
+      setShowAmpDB,
     }),
-    [accent, customAccent, controlStyle, setStoredAccent, setStoredCustomAccent, setControlStyle]
+    [
+      accent,
+      customAccent,
+      controlStyle,
+      storedShowAmpDB,
+      setStoredAccent,
+      setStoredCustomAccent,
+      setControlStyle,
+      setShowAmpDB,
+    ]
   );
 
   return (

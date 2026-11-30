@@ -7,18 +7,11 @@ import type {
 } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { useDisplayPreferences } from '../../../app/displayPreferences';
 import { ParameterInput } from '../../../components/ParameterInput';
+import { ampChangeControls, type AmpControl, useAmpChanges } from './useAmpChanges';
 import styles from './AmpEditor.module.css';
 
-const mainParameters = [
-  { key: 'gain', label: 'Gain' },
-  { key: 'level', label: 'Level' },
-] as const;
-
-const toneParameters = [
-  { key: 'bass', label: 'Bass' },
-  { key: 'middle', label: 'Middle' },
-  { key: 'treble', label: 'Treble' },
-] as const;
+const mainParameters = ampChangeControls.slice(0, 2);
+const toneParameters = ampChangeControls.slice(2, 5);
 
 function selectOptions(options: { value: number; label: string }[] | null) {
   return options?.map(({ value, label }) => ({ value: String(value), label })) ?? [];
@@ -43,9 +36,29 @@ export function AmpEditor({
   disabled,
   onChange,
 }: Props) {
-  const { controlStyle } = useDisplayPreferences();
+  const { controlStyle, showAmpDB } = useDisplayPreferences();
+  const result = useAmpChanges(showAmpDB ? amp : null);
   const models = useMemo(() => selectOptions(ampModels), [ampModels]);
   const gainModes = useMemo(() => selectOptions(gainModeOptions), [gainModeOptions]);
+
+  function readout(key: AmpControl) {
+    if (!showAmpDB) {
+      return undefined;
+    }
+    const change = result?.changes?.[key];
+    if (change?.db == null) {
+      const note = change?.trace.note || (result ? 'Estimate unavailable' : 'Estimating');
+      return { text: change?.muted && key === 'level' ? 'Mute' : '—', description: note };
+    }
+    const db = Number(change.db.toFixed(1));
+    const signed = `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
+    const hz = change.frequencyHz;
+    const frequency = hz ? ` at ${hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`}` : '';
+    return {
+      text: `≈ ${signed}${frequency}`,
+      description: `Estimated change of ${signed}${frequency} versus pedal value ${change.reference}.`,
+    };
+  }
 
   function changeField<Field extends keyof AmpSettings>(field: Field, value: AmpSettings[Field]) {
     onChange({ ...amp, [field]: value });
@@ -78,6 +91,7 @@ export function AmpEditor({
             value={amp[key]}
             max={key === 'gain' ? gainMax : levelMax}
             controlStyle={controlStyle}
+            readout={readout(key)}
             onChange={(value) => changeField(key, value)}
             disabled={disabled}
           />
@@ -91,6 +105,7 @@ export function AmpEditor({
             value={amp[key]}
             max={levelMax}
             controlStyle={controlStyle}
+            readout={readout(key)}
             onChange={(value) => changeField(key, value)}
             disabled={disabled}
           />
@@ -120,6 +135,7 @@ export function AmpEditor({
             value={amp.soloLevel}
             max={levelMax}
             controlStyle={controlStyle}
+            readout={readout('soloLevel')}
             onChange={(value) => changeField('soloLevel', value)}
             disabled={disabled}
           />
