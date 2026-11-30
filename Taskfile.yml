@@ -37,6 +37,11 @@ tasks:
     cmds:
       - ./{{.APP}}
 
+  test:roundtrip:
+    deps: [frontend:build]
+    cmds:
+      - node frontend/roundtrip/run.mjs
+
   check:
     deps: [bindings]
     cmds:

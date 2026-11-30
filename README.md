@@ -23,6 +23,21 @@ wails3 dev
 
 Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite handles React hot reload during development and produces the web assets for the desktop build.
 
+## Deterministic patch round trips
+
+Run the Windows desktop test with an isolated WebView profile and disposable ALB files. The runner uses the pinned Core module. Set `BIR200_CORE_DIR` to use a local Core checkout. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.
+
+```powershell
+wails3 task test:roundtrip
+node frontend/roundtrip/run.mjs --domain eq --profile full
+```
+
+The domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
+
+The **Patch round-trip tests** workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. For a manual hosted run, select the profile and optionally supply a different Core revision.
+
+To run the hardware mode, connect the IR-200 to a Windows x64 runner labeled `ir200`. Run the agent in an interactive Windows session with WebView2, the BOSS MIDI driver, and a C/C++ compiler for CGO available. From **Actions → Patch round-trip tests**, dispatch from `main` with **hardware** enabled and leave **core_ref** empty. The job captures the pedal, edits and reopens the desktop files, then loads, independently verifies, and restores each domain in sequence. Backups stay under `%LOCALAPPDATA%\BIR-200\hardware-tests` on the runner. See the [Core tool instructions](https://github.com/Dava96/bir-200-core/tree/main/tools/patch-roundtrip).
+
 ## CI and releases
 
 GitHub Actions runs the project checks and scans Go and npm dependencies on pull requests from branches in this repository and pushes to `main`. The same checks run on demand from the Actions tab. The workflow skips fork and Dependabot pull requests because they lack access to the private core credential.

@@ -84,10 +84,17 @@ jobs:
           path: bin/bir-200-windows-amd64.exe
           if-no-files-found: error
 
+  release-roundtrip:
+    name: Verify release patch round trips
+    if: vars.BIR200_BUILD_ENABLED == 'true' && github.event_name == 'push' && github.ref_type == 'tag'
+    uses: ./.github/workflows/patch-roundtrip.yml
+    secrets:
+      CORE_READ_TOKEN: ${{ secrets.CORE_READ_TOKEN }}
+
   release:
     name: Publish GitHub release
     if: vars.BIR200_BUILD_ENABLED == 'true' && github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
+    needs: [build, release-roundtrip]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

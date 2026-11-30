@@ -1,0 +1,134 @@
+name: Patch round-trip tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+    secrets:
+      CORE_READ_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Override the pinned Core revision for a hosted run
+        type: string
+      profile:
+        description: Coverage profile
+        type: choice
+        options: [smoke, full]
+        default: smoke
+      hardware:
+        description: Write, read back, and restore the connected IR-200
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  roundtrip:
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository) &&
+      (!inputs.hardware ||
+       (github.ref_name == github.event.repository.default_branch && inputs.core_ref == ''))
+    runs-on: ${{ fromJSON(inputs.hardware && '["self-hosted","windows","x64","ir200"]' || '["windows-2025"]') }}
+    timeout-minutes: ${{ inputs.hardware && 90 || 25 }}
+    concurrency:
+      group: ${{ inputs.hardware && 'ir200-hardware' || format('patch-roundtrip-{0}-{1}', github.run_id, matrix.domain) }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ${{ fromJSON(inputs.hardware && '["all"]' || '["amp","noise","loop","cabinet","eq","ambience"]') }}
+    env:
+      GOPRIVATE: github.com/Dava96/bir-200-core
+      BIR200_TEST_DOMAIN: ${{ matrix.domain }}
+      BIR200_TEST_PROFILE: ${{ inputs.profile || (github.event_name == 'push' && github.ref_type == 'branch' && 'full' || 'smoke') }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Find the pinned Core source
+        if: inputs.core_ref == ''
+        env:
+          GH_TOKEN: ${{ secrets.CORE_READ_TOKEN }}
+          GIT_CONFIG_COUNT: '2'
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: ''
+          GIT_CONFIG_KEY_1: credential.https://github.com/Dava96/bir-200-core.helper
+          GIT_CONFIG_VALUE_1: '!gh auth git-credential'
+        run: |
+          $download = go mod download -json github.com/Dava96/bir-200-core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $core = ($download | ConvertFrom-Json).Dir
+          "BIR200_CORE_DIR=$core" >> $env:GITHUB_ENV
+
+      - uses: actions/checkout@v7.0.1
+        if: inputs.core_ref != ''
+        with:
+          repository: Dava96/bir-200-core
+          ref: ${{ inputs.core_ref }}
+          token: ${{ secrets.CORE_READ_TOKEN }}
+          path: .roundtrip-core
+          persist-credentials: false
+      - name: Use the Core override in a temporary workspace
+        if: inputs.core_ref != ''
+        run: |
+          $desktop = $env:GITHUB_WORKSPACE
+          $core = Join-Path $desktop '.roundtrip-core'
+          Push-Location -LiteralPath $env:RUNNER_TEMP
+          go work init $desktop $core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          "GOWORK=$(Join-Path $env:RUNNER_TEMP 'go.work')" >> $env:GITHUB_ENV
+          "BIR200_CORE_DIR=$core" >> $env:GITHUB_ENV
+
+      - name: Install dependencies
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go env GOPATH | ForEach-Object { Join-Path $_ bin } >> $env:GITHUB_PATH
+          npm --prefix frontend ci
+
+      - name: Run native round trip
+        if: '!inputs.hardware'
+        run: wails3 task test:roundtrip
+
+      - name: Run native round trips on the connected IR-200
+        if: inputs.hardware
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          $output = Join-Path $env:LOCALAPPDATA "BIR-200\hardware-tests\$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $output -ErrorAction Stop | Out-Null
+          Write-Output "Hardware backups and results: $output"
+          $runner = Join-Path $env:RUNNER_TEMP 'patch-roundtrip.exe'
+          $baseline = Join-Path $output 'original.alb'
+          Push-Location -LiteralPath $env:BIR200_CORE_DIR
+          go build -buildvcs=false -tags roundtrip_hardware -o $runner ./tools/patch-roundtrip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+
+          & $runner capture -out $baseline
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wails3 task frontend:build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node frontend/roundtrip/run.mjs --baseline $baseline --output $output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          foreach ($domain in @('amp', 'noise', 'loop', 'cabinet', 'eq', 'ambience')) {
+            & $runner pedal -dir (Join-Path $output $domain) -write-device
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
