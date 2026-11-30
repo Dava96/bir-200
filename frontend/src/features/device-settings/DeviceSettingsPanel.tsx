@@ -20,6 +20,7 @@ import styles from './deviceSettings.module.css';
 
 type Props = {
   bank: Summary | null;
+  backupRevision: number;
   draft: DeviceSettingsEdit;
   disabled: boolean;
   opening: boolean;
@@ -113,7 +114,7 @@ function SettingField({
         label={field.label}
         description={fieldDescriptions[field.key]}
         value={String(value)}
-        data={field.choices.map((label, index) => ({ value: String(field.min + index), label }))}
+        data={field.choices.map(({ value, label }) => ({ value: String(value), label }))}
         disabled={disabled}
         onChange={(event) => onChange(Number(event.currentTarget.value))}
       />
@@ -134,6 +135,7 @@ function SettingField({
 
 export function DeviceSettingsPanel({
   bank,
+  backupRevision,
   draft,
   disabled,
   opening,
@@ -250,7 +252,9 @@ export function DeviceSettingsPanel({
           </Tabs.List>
           {tabs.map((tab) => (
             <Tabs.Panel className={styles.tabPanel} key={tab.id} value={tab.id} tabIndex={0}>
-              <div className={styles.groups}>{tab.groups.map(renderGroup)}</div>
+              <div className={styles.groups} key={backupRevision}>
+                {tab.groups.map(renderGroup)}
+              </div>
             </Tabs.Panel>
           ))}
         </Tabs>

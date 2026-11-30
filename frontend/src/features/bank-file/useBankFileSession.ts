@@ -38,6 +38,7 @@ function errorMessage(cause: unknown) {
 
 export function useBankFileSession() {
   const [bank, setBank] = useState<Summary | null>(null);
+  const [backupRevision, setBackupRevision] = useState(0);
   const [memory, setMemory] = useState<number | null>(null);
   const [details, setDetails] = useState<PatchDetailsByMemory>({});
   const [drafts, setDrafts] = useState<PatchDrafts>({});
@@ -205,6 +206,7 @@ export function useBankFileSession() {
         generation.current++;
         loadingPatches.current = new Set();
         setBank(opened);
+        setBackupRevision((revision) => revision + 1);
         updateDrafts({});
         updateDeviceDraft(emptyDeviceEdit);
         updateOrder(null);
@@ -375,6 +377,7 @@ export function useBankFileSession() {
       edit,
     },
     deviceDraft,
+    backupRevision,
     deviceDirty,
     editDeviceField,
     editDeviceEQ,

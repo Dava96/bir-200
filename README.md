@@ -35,7 +35,7 @@ node frontend/roundtrip/run.mjs --domain device-settings
 
 The patch domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
 
-The local default also exercises Device Settings. Its save-and-reopen test covers all scalar controls and representative Global EQ edits in both modes. It checks the original recovery copy byte-for-byte and uses Core to verify the entire saved ALB.
+The local default and hosted matrix also exercise Device Settings. Its save-and-reopen test covers all scalar controls and every Global EQ parameter in both modes on each channel. It checks that the original recovery copy opens read-only and remains byte-for-byte unchanged, and uses Core to verify the entire saved ALB.
 
 The **Patch round-trip tests** workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. For a manual hosted run, select the profile and optionally supply a different Core revision.
 

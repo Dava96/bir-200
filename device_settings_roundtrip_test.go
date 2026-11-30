@@ -16,20 +16,27 @@ import (
 )
 
 type settingsRoundTripControl struct {
-	Tab     string `json:"tab"`
-	Label   string `json:"label"`
-	Kind    string `json:"kind"`
-	Profile int    `json:"profile,omitempty"`
-	Before  int    `json:"before"`
-	After   int    `json:"after"`
+	Tab         string `json:"tab"`
+	Label       string `json:"label"`
+	Kind        string `json:"kind"`
+	AfterChoice string `json:"afterChoice,omitempty"`
+	Profile     int    `json:"profile,omitempty"`
+	Before      int    `json:"before"`
+	After       int    `json:"after"`
 }
 
 type settingsRoundTripPlan struct {
-	Controls        []settingsRoundTripControl `json:"controls"`
-	EQALowGain      settingsRoundTripControl   `json:"eqALowGain"`
-	EQBGraphicGain  settingsRoundTripControl   `json:"eqBGraphicGain"`
-	EQAInactiveGain int                        `json:"eqAInactiveGain"`
-	EQBInactiveGain int                        `json:"eqBInactiveGain"`
+	Controls []settingsRoundTripControl   `json:"controls"`
+	EQ       []settingsRoundTripEQControl `json:"eq"`
+}
+
+type settingsRoundTripEQControl struct {
+	Label     string     `json:"label"`
+	Kind      string     `json:"kind"`
+	Graphic   bool       `json:"graphic"`
+	Before    [2]float64 `json:"before"`
+	After     [2]float64 `json:"after"`
+	parameter eq.Parameter
 }
 
 type settingsRoundTripSetting struct {
@@ -44,6 +51,12 @@ func roundTripParameter(tab, label, kind string, parameter system.Parameter, bef
 		read:    func(s system.Settings) (int, error) { return s.Value(parameter) },
 		write:   func(s system.Settings, value int) error { return s.Set(parameter, value) },
 	}
+}
+
+func roundTripChoice(tab, label, afterChoice string, parameter system.Parameter, before, after int) settingsRoundTripSetting {
+	setting := roundTripParameter(tab, label, "choice", parameter, before, after)
+	setting.control.AfterChoice = afterChoice
+	return setting
 }
 
 func roundTripSwitch(tab, label string, setting system.Switch, before, after int) settingsRoundTripSetting {
@@ -63,7 +76,6 @@ func roundTripSwitch(tab, label string, setting system.Switch, before, after int
 func roundTripSettings() []settingsRoundTripSetting {
 	const (
 		number  = "number"
-		choice  = "choice"
 		input   = "Input"
 		output  = "Output Select"
 		phones  = "Phones"
@@ -73,9 +85,9 @@ func roundTripSettings() []settingsRoundTripSetting {
 		modules = "Modules"
 	)
 	settings := []settingsRoundTripSetting{
-		roundTripParameter(input, "Input Preference", choice, system.InputPreference, 0, system.MaxInputSetting),
-		roundTripParameter(output, "Output A Type", choice, system.OutputAType, 1, 6),
-		roundTripParameter(output, "Output B Type", choice, system.OutputBType, 2, 8),
+		roundTripChoice(input, "Input Preference", "Setting 10", system.InputPreference, system.InputFromMemory, system.MaxInputSetting),
+		roundTripChoice(output, "Output A Type", "Combo Amp 2 Input", system.OutputAType, system.OutputJC120Return, system.OutputComboAmp2Input),
+		roundTripChoice(output, "Output B Type", "Stack Input", system.OutputBType, system.OutputJC120Input, system.OutputStackInput),
 		roundTripSwitch(output, "A/B Link", system.OutputsLinked, 0, 1),
 		roundTripParameter(phones, "Headphone Volume", number, system.PhonesVolume, 24, 67),
 		roundTripSwitch(phones, "Headphone Surround", system.PhonesSurround, 0, 1),
@@ -83,7 +95,7 @@ func roundTripSettings() []settingsRoundTripSetting {
 		roundTripParameter(memory, "Min Memory", number, system.MemoryRangeMin, 1, 3),
 		roundTripParameter(memory, "Max Memory", number, system.MemoryRangeMax, system.MaxMemory, 111),
 		roundTripSwitch("EXP Hold", "EXP PDL Hold", system.ExpressionHold, 1, 0),
-		roundTripParameter(usb, "USB Mode", choice, system.USBMode, system.USBVendor, system.USBGeneric),
+		roundTripChoice(usb, "USB Mode", "Generic", system.USBMode, system.USBVendor, system.USBGeneric),
 		roundTripParameter(usb, "Dry Out Level", number, system.VendorDryOutLevel, 11, 130),
 		roundTripParameter(usb, "EFX In Level", number, system.VendorEffectsInLevel, 132, 22),
 		roundTripParameter(usb, "Vendor EFX Out Level", number, system.VendorEffectsOutLevel, 33, 145),
@@ -94,7 +106,7 @@ func roundTripSettings() []settingsRoundTripSetting {
 		roundTripParameter(usb, "Generic Mix In Level", number, system.GenericMixInLevel, 170, 77),
 		roundTripSwitch(usb, "Generic Loopback Switch", system.GenericLoopback, 1, 0),
 		roundTripParameter(usb, "Generic Loopback Level", number, system.GenericLoopbackLevel, 88, 193),
-		roundTripParameter(other, "Auto Off", choice, system.AutoOff, system.AutoOffTenHours, system.AutoOffTwentyMinutes),
+		roundTripChoice(other, "Auto Off", "20 minutes", system.AutoOff, system.AutoOffTenHours, system.AutoOffTwentyMinutes),
 		roundTripParameter(other, "LCD Contrast", number, system.LCDContrast, 4, 12),
 		roundTripSwitch(other, "Panel Lock", system.PanelLock, 0, 1),
 		roundTripSwitch(modules, "Amp On/Off", system.AmpEnabled, 1, 0),
@@ -138,7 +150,55 @@ func decodeRoundTrip(t *testing.T, path string) *backup.File {
 	return mustRoundTripValue(t, file, err)
 }
 
-func roundTripEQ(t *testing.T, settings system.Settings, plan settingsRoundTripPlan, after bool) {
+func roundTripEQControls() []settingsRoundTripEQControl {
+	controls := []settingsRoundTripEQControl{
+		{Label: "Low gain", parameter: eq.LowGain},
+		{Label: "Low-mid gain", parameter: eq.LowMidGain},
+		{Label: "High-mid gain", parameter: eq.HighMidGain},
+		{Label: "High gain", parameter: eq.HighGain},
+		{Label: "Level", parameter: eq.ParametricLevel},
+		{Label: "31.5 Hz", parameter: eq.Band31Hz5, Graphic: true},
+		{Label: "63 Hz", parameter: eq.Band63Hz, Graphic: true},
+		{Label: "125 Hz", parameter: eq.Band125Hz, Graphic: true},
+		{Label: "250 Hz", parameter: eq.Band250Hz, Graphic: true},
+		{Label: "500 Hz", parameter: eq.Band500Hz, Graphic: true},
+		{Label: "1 kHz", parameter: eq.Band1kHz, Graphic: true},
+		{Label: "2 kHz", parameter: eq.Band2kHz, Graphic: true},
+		{Label: "4 kHz", parameter: eq.Band4kHz, Graphic: true},
+		{Label: "8 kHz", parameter: eq.Band8kHz, Graphic: true},
+		{Label: "16 kHz", parameter: eq.Band16kHz, Graphic: true},
+		{Label: "Level", parameter: eq.GraphicLevel, Graphic: true},
+	}
+	for i := range controls {
+		controls[i].Label += " (dB) value"
+		controls[i].Kind = "gain"
+		controls[i].After = [2]float64{float64(eq.MinGainDB + i), float64(eq.MaxGainDB - i)}
+	}
+	return append(controls,
+		settingsRoundTripEQControl{
+			Label: "Low-mid frequency", Kind: "frequency", parameter: eq.LowMidFrequency,
+			Before: [2]float64{float64(eq.Freq31Point5Hz), float64(eq.Freq16000Hz)},
+			After:  [2]float64{float64(eq.Freq16000Hz), float64(eq.Freq31Point5Hz)},
+		},
+		settingsRoundTripEQControl{
+			Label: "High-mid frequency", Kind: "frequency", parameter: eq.HighMidFrequency,
+			Before: [2]float64{float64(eq.Freq16000Hz), float64(eq.Freq31Point5Hz)},
+			After:  [2]float64{float64(eq.Freq31Point5Hz), float64(eq.Freq16000Hz)},
+		},
+		settingsRoundTripEQControl{
+			Label: "Low-mid Q", Kind: "q", parameter: eq.LowMidQ,
+			Before: [2]float64{float64(eq.QFactor1), float64(eq.QFactor2)},
+			After:  [2]float64{float64(eq.QFactor0Point5), float64(eq.QFactor16)},
+		},
+		settingsRoundTripEQControl{
+			Label: "High-mid Q", Kind: "q", parameter: eq.HighMidQ,
+			Before: [2]float64{float64(eq.QFactor2), float64(eq.QFactor1)},
+			After:  [2]float64{float64(eq.QFactor16), float64(eq.QFactor0Point5)},
+		},
+	)
+}
+
+func roundTripEQ(t *testing.T, settings system.Settings, controls []settingsRoundTripEQControl, after bool) {
 	t.Helper()
 	block, err := settings.Equalizer()
 	requireRoundTrip(t, err)
@@ -146,21 +206,24 @@ func roundTripEQ(t *testing.T, settings system.Settings, plan settingsRoundTripP
 	requireRoundTrip(t, block.SetEnabled(eq.A, after))
 	requireRoundTrip(t, block.SetEnabled(eq.B, !after))
 	requireRoundTrip(t, block.Set(eq.A, eq.Mode, eq.Parametric))
-	requireRoundTrip(t, block.Set(eq.A, eq.Band1kHz, float64(plan.EQAInactiveGain)))
-	requireRoundTrip(t, block.Set(eq.B, eq.LowGain, float64(plan.EQBInactiveGain)))
 	mode := float64(eq.Parametric)
-	aGain, bGain := plan.EQALowGain.Before, plan.EQBGraphicGain.Before
 	if after {
 		mode = eq.Graphic
-		aGain, bGain = plan.EQALowGain.After, plan.EQBGraphicGain.After
 	}
 	requireRoundTrip(t, block.Set(eq.B, eq.Mode, mode))
-	requireRoundTrip(t, block.Set(eq.A, eq.LowGain, float64(aGain)))
-	requireRoundTrip(t, block.Set(eq.B, eq.Band1kHz, float64(bGain)))
+	for _, control := range controls {
+		values := control.Before
+		if after {
+			values = control.After
+		}
+		for _, channel := range []eq.Channel{eq.A, eq.B} {
+			requireRoundTrip(t, block.Set(channel, control.parameter, values[channel]))
+		}
+	}
 	requireRoundTrip(t, settings.SetEqualizer(block))
 }
 
-func verifyRoundTripEQ(t *testing.T, settings system.Settings, plan settingsRoundTripPlan) {
+func verifyRoundTripEQ(t *testing.T, settings system.Settings, controls []settingsRoundTripEQControl) {
 	t.Helper()
 	block, err := settings.Equalizer()
 	requireRoundTrip(t, err)
@@ -177,14 +240,19 @@ func verifyRoundTripEQ(t *testing.T, settings system.Settings, plan settingsRoun
 		{eq.B, eq.Enabled, 0},
 		{eq.A, eq.Mode, eq.Parametric},
 		{eq.B, eq.Mode, eq.Graphic},
-		{eq.A, eq.LowGain, float64(plan.EQALowGain.After)},
-		{eq.B, eq.Band1kHz, float64(plan.EQBGraphicGain.After)},
-		{eq.A, eq.Band1kHz, float64(plan.EQAInactiveGain)},
-		{eq.B, eq.LowGain, float64(plan.EQBInactiveGain)},
 	} {
 		value, err := block.Value(check.channel, check.parameter)
 		if got := mustRoundTripValue(t, value, err); got != check.want {
 			t.Errorf("global EQ channel %d parameter %d: got %g, want %g", check.channel, check.parameter, got, check.want)
+		}
+	}
+	for _, control := range controls {
+		for _, channel := range []eq.Channel{eq.A, eq.B} {
+			value, err := block.Value(channel, control.parameter)
+			if got := mustRoundTripValue(t, value, err); got != control.After[channel] {
+				t.Errorf("global EQ channel %d, graphic=%t, %s: got %g, want %g",
+					channel, control.Graphic, control.Label, got, control.After[channel])
+			}
 		}
 	}
 }
@@ -198,12 +266,7 @@ func TestDeviceSettingsRoundTripALB(t *testing.T) {
 	baselinePath := filepath.Join(dir, "baseline.alb")
 	editedPath := filepath.Join(dir, "device-settings.alb")
 	settings := roundTripSettings()
-	plan := settingsRoundTripPlan{
-		EQALowGain:      settingsRoundTripControl{Label: "Low gain (dB) value", Before: -3, After: 6},
-		EQBGraphicGain:  settingsRoundTripControl{Label: "1 kHz (dB) value", Before: 2, After: -7},
-		EQAInactiveGain: 4,
-		EQBInactiveGain: -5,
-	}
+	plan := settingsRoundTripPlan{EQ: roundTripEQControls()}
 	for _, setting := range settings {
 		plan.Controls = append(plan.Controls, setting.control)
 	}
@@ -212,7 +275,7 @@ func TestDeviceSettingsRoundTripALB(t *testing.T) {
 		for _, setting := range settings {
 			requireRoundTrip(t, setting.write(file.System, setting.control.Before))
 		}
-		roundTripEQ(t, file.System, plan, false)
+		roundTripEQ(t, file.System, plan.EQ, false)
 		encoded, err := file.Encode()
 		requireRoundTrip(t, err)
 		requireRoundTrip(t, os.WriteFile(baselinePath, encoded, fileMode))
@@ -233,8 +296,8 @@ func TestDeviceSettingsRoundTripALB(t *testing.T) {
 			t.Errorf("%s: got %d, want %d", setting.control.Label, got, setting.control.After)
 		}
 	}
-	roundTripEQ(t, expected.System, plan, true)
-	verifyRoundTripEQ(t, actual.System, plan)
+	roundTripEQ(t, expected.System, plan.EQ, true)
+	verifyRoundTripEQ(t, actual.System, plan.EQ)
 	for _, key := range slices.Sorted(maps.Keys(expected.System)) {
 		for offset, old := range baseline.System[key] {
 			if next := expected.System[key][offset]; old != next {

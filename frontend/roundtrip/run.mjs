@@ -198,7 +198,7 @@ async function runDeviceSettings(editor, coreDirectory, folder, baseline) {
     await runDeviceSettingsUI(await launch(editor, folder, bank), folder, plan, verify);
   }
   process.stdout.write(
-    `${deviceSettingsDomain}: saved and reopened ${plan.controls.length} scalar settings and global EQ\n`
+    `${deviceSettingsDomain}: saved and reopened ${plan.controls.length} scalar settings and ${plan.eq.length * 2} Global EQ parameters\n`
   );
   run(editor, oracleArgs, root, false, { ...env, BIR200_SETTINGS_ROUNDTRIP_SEED: '' });
 }

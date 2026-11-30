@@ -18,13 +18,18 @@ type DeviceSettingsGroup struct {
 }
 
 type DeviceSettingsField struct {
-	Key     string   `json:"key"`
-	Label   string   `json:"label"`
-	Value   int      `json:"value"`
-	Min     int      `json:"min"`
-	Max     int      `json:"max"`
-	Choices []string `json:"choices"`
-	Toggle  bool     `json:"toggle"`
+	Key     string                 `json:"key"`
+	Label   string                 `json:"label"`
+	Value   int                    `json:"value"`
+	Min     int                    `json:"min"`
+	Max     int                    `json:"max"`
+	Choices []DeviceSettingsChoice `json:"choices"`
+	Toggle  bool                   `json:"toggle"`
+}
+
+type DeviceSettingsChoice struct {
+	Value int    `json:"value"`
+	Label string `json:"label"`
 }
 
 type DeviceSettingsEdit struct {
@@ -44,7 +49,7 @@ type deviceGroup struct {
 	fields []deviceField
 }
 
-func deviceParameter(key, label string, parameter system.Parameter, min, max int, choices ...string) deviceField {
+func deviceParameter(key, label string, parameter system.Parameter, min, max int, choices ...DeviceSettingsChoice) deviceField {
 	return deviceField{
 		DeviceSettingsField: DeviceSettingsField{Key: key, Label: label, Min: min, Max: max, Choices: choices},
 		read:                func(s system.Settings) (int, error) { return s.Value(parameter) },
@@ -71,19 +76,33 @@ func deviceSwitch(key, label string, setting system.Switch) deviceField {
 	}
 }
 
-var outputTypes = []string{
-	"Line", "JC-120 Return", "JC-120 Input", "Combo Amp 1 Return", "Combo Amp 1 Input",
-	"Combo Amp 2 Return", "Combo Amp 2 Input", "Stack Return", "Stack Input", "Bass Amp W/Tweeter", "Bass Amp",
+var outputTypes = []DeviceSettingsChoice{
+	{system.OutputLine, "Line"},
+	{system.OutputJC120Return, "JC-120 Return"},
+	{system.OutputJC120Input, "JC-120 Input"},
+	{system.OutputComboAmp1Return, "Combo Amp 1 Return"},
+	{system.OutputComboAmp1Input, "Combo Amp 1 Input"},
+	{system.OutputComboAmp2Return, "Combo Amp 2 Return"},
+	{system.OutputComboAmp2Input, "Combo Amp 2 Input"},
+	{system.OutputStackReturn, "Stack Return"},
+	{system.OutputStackInput, "Stack Input"},
+	{system.OutputBassAmpWithTweeter, "Bass Amp W/Tweeter"},
+	{system.OutputBassAmp, "Bass Amp"},
 }
 
-const deviceEQGroup = "eq"
+const (
+	deviceEQGroup     = "eq"
+	memoryExtentTitle = "Memory Extent"
+	memoryMinKey      = "memoryMin"
+	memoryMaxKey      = "memoryMax"
+)
 
 var deviceGroups = []deviceGroup{
 	{"input", "Input", inputFields()},
 	{"output", "Output Select", []deviceField{
 		deviceSwitch("outputsLinked", "A/B Link", system.OutputsLinked),
-		deviceParameter("outputA", "Output A Type", system.OutputAType, 0, system.MaxOutputType, outputTypes...),
-		deviceParameter("outputB", "Output B Type", system.OutputBType, 0, system.MaxOutputType, outputTypes...),
+		deviceParameter("outputA", "Output A Type", system.OutputAType, system.OutputLine, system.MaxOutputType, outputTypes...),
+		deviceParameter("outputB", "Output B Type", system.OutputBType, system.OutputLine, system.MaxOutputType, outputTypes...),
 	}},
 	{"phones", "Phones", []deviceField{
 		deviceParameter("phonesVolume", "Headphone Volume", system.PhonesVolume, 0, system.MaxPhonesLevel),
@@ -91,15 +110,17 @@ var deviceGroups = []deviceGroup{
 		deviceParameter("phonesAmbience", "Headphone Ambience Level", system.PhonesAmbienceLevel, 0, system.MaxPhonesLevel),
 	}},
 	{deviceEQGroup, "Global EQ", nil},
-	{"memory", "Memory Extent", []deviceField{
-		deviceParameter("memoryMin", "Min Memory", system.MemoryRangeMin, 1, system.MaxMemory),
-		deviceParameter("memoryMax", "Max Memory", system.MemoryRangeMax, 1, system.MaxMemory),
+	{"memory", memoryExtentTitle, []deviceField{
+		deviceParameter(memoryMinKey, "Min Memory", system.MemoryRangeMin, 1, system.MaxMemory),
+		deviceParameter(memoryMaxKey, "Max Memory", system.MemoryRangeMax, 1, system.MaxMemory),
 	}},
 	{"expression", "Expression Pedal Hold", []deviceField{
 		deviceSwitch("expressionHold", "EXP PDL Hold", system.ExpressionHold),
 	}},
 	{"usb", "USB", []deviceField{
-		deviceParameter("usbMode", "USB Mode", system.USBMode, system.USBVendor, system.USBGeneric, "Vendor", "Generic"),
+		deviceParameter("usbMode", "USB Mode", system.USBMode, system.USBVendor, system.USBGeneric,
+			DeviceSettingsChoice{system.USBVendor, "Vendor"},
+			DeviceSettingsChoice{system.USBGeneric, "Generic"}),
 	}},
 	{"usb-vendor", "USB Vendor", []deviceField{
 		deviceParameter("vendorDryOut", "Dry Out Level", system.VendorDryOutLevel, 0, system.MaxUSBLevel),
@@ -116,7 +137,10 @@ var deviceGroups = []deviceGroup{
 		deviceParameter("genericLoopbackLevel", "Generic Loopback Level", system.GenericLoopbackLevel, 0, system.MaxUSBLevel),
 	}},
 	{"other", "Other", []deviceField{
-		deviceParameter("autoOff", "Auto Off", system.AutoOff, system.AutoOffDisabled, system.AutoOffTwentyMinutes, "Off", "10 hours", "20 minutes"),
+		deviceParameter("autoOff", "Auto Off", system.AutoOff, system.AutoOffDisabled, system.AutoOffTwentyMinutes,
+			DeviceSettingsChoice{system.AutoOffDisabled, "Off"},
+			DeviceSettingsChoice{system.AutoOffTenHours, "10 hours"},
+			DeviceSettingsChoice{system.AutoOffTwentyMinutes, "20 minutes"}),
 		deviceParameter("lcdContrast", "LCD Contrast", system.LCDContrast, 1, system.MaxContrast),
 		deviceSwitch("panelLock", "Panel Lock", system.PanelLock),
 	}},
@@ -128,11 +152,11 @@ var deviceGroups = []deviceGroup{
 }
 
 func inputFields() []deviceField {
-	choices := []string{"Memory"}
+	choices := []DeviceSettingsChoice{{system.InputFromMemory, "Memory"}}
 	for profile := system.MinInputSetting; profile <= system.MaxInputSetting; profile++ {
-		choices = append(choices, fmt.Sprintf("Setting %d", profile))
+		choices = append(choices, DeviceSettingsChoice{profile, fmt.Sprintf("Setting %d", profile)})
 	}
-	fields := []deviceField{deviceParameter("inputPreference", "Input Preference", system.InputPreference, 0, system.MaxInputSetting, choices...)}
+	fields := []deviceField{deviceParameter("inputPreference", "Input Preference", system.InputPreference, system.InputFromMemory, system.MaxInputSetting, choices...)}
 	for profile := system.MinInputSetting; profile <= system.MaxInputSetting; profile++ {
 		fields = append(fields, deviceField{
 			DeviceSettingsField: DeviceSettingsField{
@@ -173,8 +197,20 @@ func readDeviceSettings(settings system.Settings) DeviceSettings {
 
 func (edit DeviceSettingsEdit) apply(settings system.Settings) error {
 	remaining := len(edit.Values)
+	minimum, minEdited := edit.Values[memoryMinKey]
+	maximum, maxEdited := edit.Values[memoryMaxKey]
+	pairedRange := minEdited && maxEdited
+	if pairedRange {
+		if err := settings.SetMemoryRange(minimum, maximum); err != nil {
+			return fmt.Errorf("%s: %w", memoryExtentTitle, err)
+		}
+		remaining -= 2
+	}
 	for _, group := range deviceGroups {
 		for _, field := range group.fields {
+			if pairedRange && (field.Key == memoryMinKey || field.Key == memoryMaxKey) {
+				continue
+			}
 			value, ok := edit.Values[field.Key]
 			if !ok {
 				continue

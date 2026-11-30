@@ -3,7 +3,6 @@ package bankfile
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -72,10 +71,7 @@ func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 	next := *s.file
 	next.UserPatch = slices.Clone(s.file.UserPatch)
 	if hasDeviceEdits {
-		next.System = maps.Clone(s.file.System)
-		for key, fields := range next.System {
-			next.System[key] = slices.Clone(fields)
-		}
+		next.System = s.file.System.Clone()
 		if err := device.apply(next.System); err != nil {
 			return fmt.Errorf("device settings: %w", err)
 		}

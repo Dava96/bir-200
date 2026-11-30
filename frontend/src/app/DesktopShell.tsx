@@ -28,6 +28,7 @@ export function DesktopShell() {
   const [screen, setScreen] = useState<(typeof destinations)[number]['id']>('patches');
   const {
     bank,
+    backupRevision,
     patchEditor,
     deviceDraft,
     deviceDirty,
@@ -148,6 +149,7 @@ export function DesktopShell() {
           <Activity mode={screen === 'device' ? 'visible' : 'hidden'}>
             <DeviceSettingsPanel
               bank={bank}
+              backupRevision={backupRevision}
               draft={deviceDraft}
               disabled={disabled}
               opening={operation === 'file'}

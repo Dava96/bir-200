@@ -140,7 +140,7 @@ try {
       '--instrument-javascript=',
       ...(replay
         ? ['--reproduce', '/work/replay.trace']
-        : ['--time-limit', '30s', '--exit-on-violation']),
+        : ['--time-limit', '60s', '--exit-on-violation']),
       '--output-path',
       '/work/bombadil.trace',
       url,
