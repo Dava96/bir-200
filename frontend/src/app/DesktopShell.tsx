@@ -58,7 +58,10 @@ export function DesktopShell() {
           </Button>
           <Button
             loading={operation === 'save'}
-            disabled={!dirty || disabled}
+            disabled={disabled || !bank}
+            aria-disabled={!dirty || undefined}
+            data-disabled={!dirty || undefined}
+            tabIndex={dirty ? undefined : -1}
             onClick={save}
             title={bank && !bank.readOnly ? `Save edits to ${bank.path}` : undefined}
             leftSection={saveIcon}

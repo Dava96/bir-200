@@ -9,7 +9,14 @@ export type PatchDrafts = Partial<Record<number, PatchEdit>>;
 export type PatchDetails = { view: PatchView } | { error: string };
 export type PatchDetailsByMemory = Partial<Record<number, PatchDetails>>;
 
-const emptySections: PatchSections = { amp: null, cab: null };
+const emptySections: PatchSections = {
+  amp: null,
+  cab: null,
+  noise: null,
+  loop: null,
+  eq: null,
+  ambience: null,
+};
 
 export function updatePatchDraft<Section extends PatchSection>(
   drafts: PatchDrafts,

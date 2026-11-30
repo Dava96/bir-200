@@ -15,6 +15,7 @@ const amp = {
 };
 const cabChannel = { selection: 0, micLevel: 0, directMix: 0 };
 const cab = { a: cabChannel, b: cabChannel };
+const emptySignal = { noise: null, loop: null, eq: null, ambience: null };
 const original = { amp, cab, ampError: '', cabError: '' };
 const changedAmp = { ...amp, gain: 25 };
 const changedCab = { ...cab, b: { ...cab.b, micLevel: 40 } };
@@ -25,8 +26,8 @@ test('reverting one patch section preserves other sections and memories', () => 
   drafts = updatePatchDraft(drafts, 2, original, 'amp', changedAmp);
   drafts = updatePatchDraft(drafts, 1, original, 'amp', amp);
 
-  assert.deepEqual(drafts[1], { memory: 1, amp: null, cab: changedCab });
-  assert.deepEqual(drafts[2], { memory: 2, amp: changedAmp, cab: null });
+  assert.deepEqual(drafts[1], { memory: 1, amp: null, cab: changedCab, ...emptySignal });
+  assert.deepEqual(drafts[2], { memory: 2, amp: changedAmp, cab: null, ...emptySignal });
   drafts = updatePatchDraft(drafts, 1, original, 'cab', cab);
   assert.equal(drafts[1], undefined);
   assert.deepEqual(Object.keys(drafts), ['2']);

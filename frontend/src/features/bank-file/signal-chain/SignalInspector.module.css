@@ -1,0 +1,54 @@
+.inspector {
+  display: grid;
+  gap: 18px;
+}
+
+.inspector h3 {
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -0.025em;
+}
+
+.inspectorHeading,
+.choices,
+.band {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.inspectorHeading {
+  justify-content: space-between;
+}
+
+.choices > * {
+  flex: 1 1 155px;
+}
+
+.band {
+  align-items: end;
+  flex: 1 1 268px;
+  gap: 12px;
+}
+
+.band > :first-child {
+  flex: 2 1 110px;
+}
+
+.band > :last-child {
+  flex: 1 1 66px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  align-items: start;
+  gap: 16px clamp(16px, 3.4vw, 42px);
+}
+
+.inspector .hint {
+  margin-top: 4px;
+  color: var(--editor-muted);
+  font-size: 12px;
+}

@@ -1,0 +1,356 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { EqualizerIcon } from '@phosphor-icons/react/dist/csr/Equalizer';
+import { LinkSimpleIcon } from '@phosphor-icons/react/dist/csr/LinkSimple';
+import { SpeakerHifiIcon } from '@phosphor-icons/react/dist/csr/SpeakerHifi';
+import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
+import { WavesIcon } from '@phosphor-icons/react/dist/csr/Waves';
+import { WaveSineIcon } from '@phosphor-icons/react/dist/csr/WaveSine';
+import {
+  Mode,
+  ReverbType,
+} from '../../../../bindings/github.com/Dava96/bir-200-core/ambience/models';
+import { OutputMode } from '../../../../bindings/github.com/Dava96/bir-200-core/cabinet/models';
+import {
+  Position,
+  SignalMode,
+} from '../../../../bindings/github.com/Dava96/bir-200-core/sendreturn/models';
+import { Channels } from '../../../../bindings/github.com/Dava96/bir-200-core/signalchain/models';
+import type {
+  PatchEdit,
+  PatchView,
+  Summary,
+} from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import type { PatchSection } from '../patchEdits';
+import {
+  describeLoop,
+  EffectsLoopWiring,
+  lanePositions,
+  type Lanes,
+  type LoopRoute,
+} from './EffectsLoopWiring';
+import { ambienceTypes, cabinetModes, choiceLabel, loopModes, loopPositions } from './SignalChoice';
+import styles from './SignalChain.module.css';
+
+export type SignalBlock = {
+  section: PatchSection;
+  channel?: 'a' | 'b';
+};
+
+type Tile = SignalBlock & {
+  label: string;
+  detail: string;
+  shortLabel?: string;
+  linked?: boolean;
+  bypassed?: boolean;
+  loopRoute?: LoopRoute;
+  positionLabel?: string;
+};
+
+type Stage = {
+  tiles: Tile[];
+  input: Lanes;
+  output: Lanes;
+  mixDown?: boolean;
+};
+
+type Props = {
+  view: PatchView;
+  options: Pick<Summary, 'ampModels' | 'cabOptions' | 'signal'>;
+  active: SignalBlock | null;
+  draft: PatchEdit | undefined;
+  onSelect: (block: SignalBlock) => void;
+};
+
+const icons: Record<Exclude<PatchSection, 'loop'>, ReactNode> = {
+  amp: <WaveSineIcon size={20} />,
+  noise: <WaveformIcon size={20} />,
+  cab: <SpeakerHifiIcon size={20} />,
+  eq: <EqualizerIcon size={20} />,
+  ambience: <WavesIcon size={20} />,
+};
+
+function lanes(channels: Channels | undefined): Lanes {
+  return channels === Channels.Dual ? 'dual' : 'single';
+}
+
+function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props['options']) {
+  const { amp, cab, noise, loop, eq, ambience } = view;
+  const position = loop?.position ?? Position.PreCab;
+  const route = signal.routing?.find(
+    ({ settings }) =>
+      settings.CabinetOutput === (cab?.outputMode ?? OutputMode.Stereo) &&
+      settings.LoopPosition === position &&
+      settings.LoopMode === (loop?.mode ?? SignalMode.NormalMono) &&
+      settings.LoopEnabled === (loop?.enabled ?? false) &&
+      settings.AmbienceMode === (ambience?.mode ?? Mode.Stereo)
+  )?.route;
+  const postEQ = position === Position.PostEQ;
+  const loopPosition = loop ? choiceLabel(loopPositions, loop.position) : undefined;
+  const loopMode = loopModes.find(({ value }) => value === loop?.mode)?.returnLabel;
+  const loopInput = lanes(route?.Loop.Input);
+  const loopOutput = lanes(route?.Loop.Output);
+  const dualMono = ambience?.mode === Mode.DualMono;
+
+  const stages: Stage[] = [
+    {
+      tiles: [
+        {
+          section: 'amp',
+          label: 'Amp',
+          detail: amp ? (choiceLabel(ampModels, amp.model) ?? 'Unknown model') : 'Unavailable',
+        },
+      ],
+      input: 'single',
+      output: 'single',
+    },
+    {
+      tiles: [
+        {
+          section: 'noise',
+          label: 'Noise Suppressor',
+          shortLabel: 'Noise',
+          detail: noise
+            ? noise.threshold
+              ? `Threshold ${noise.threshold}`
+              : 'Off'
+            : 'Unavailable',
+          bypassed: noise?.threshold === 0,
+        },
+      ],
+      input: 'single',
+      output: 'single',
+    },
+  ];
+
+  const loopStage: Stage = {
+    tiles: [
+      {
+        section: 'loop',
+        label: 'Effects loop',
+        detail: loop ? `${loopPosition} · ${loop.enabled ? loopMode : 'Off'}` : 'Unavailable',
+        bypassed: loop?.enabled === false,
+        positionLabel: loopPosition,
+        loopRoute:
+          loop && route
+            ? {
+                enabled: loop.enabled,
+                direct: route.Loop.DirectMix,
+                stereoReturn: route.Loop.Return === Channels.Dual,
+                input: loopInput,
+                output: loopOutput,
+              }
+            : undefined,
+      },
+    ],
+    input: loopInput,
+    output: loopOutput,
+  };
+  if (!postEQ) {
+    stages.push(loopStage);
+  }
+
+  const channels = ['a', 'b'] as const;
+  stages.push({
+    tiles: (cab?.linked ? [channels[0]] : channels).map((channel) => {
+      const selection = cab?.[channel].selection;
+      return {
+        section: 'cab',
+        channel,
+        linked: cab?.linked,
+        label: cab?.linked ? 'Cabinet A/B' : `Cabinet ${channel.toUpperCase()}`,
+        detail:
+          selection === undefined
+            ? 'Unavailable'
+            : (choiceLabel(cabOptions, selection) ?? 'IR unavailable'),
+      };
+    }),
+    input: 'dual',
+    output: 'dual',
+  });
+  stages.push({
+    tiles: (eq?.linked ? [channels[0]] : channels).map((channel) => {
+      const settings = eq?.[channel];
+      return {
+        section: 'eq',
+        channel,
+        linked: eq?.linked,
+        label: eq?.linked ? 'EQ A/B' : `EQ ${channel.toUpperCase()}`,
+        detail: settings
+          ? settings.enabled
+            ? settings.graphic
+              ? 'Graphic'
+              : 'Parametric'
+            : 'Off'
+          : 'Unavailable',
+        bypassed: settings?.enabled === false,
+      };
+    }),
+    input: 'dual',
+    output: 'dual',
+    mixDown: route?.EQOutput === Channels.Mono,
+  });
+
+  if (postEQ) {
+    stages.push(loopStage);
+  }
+  const reverb = ambience
+    ? (choiceLabel(ambienceTypes, ambience.type) ?? 'Unavailable')
+    : 'Unavailable';
+  stages.push({
+    tiles: (dualMono ? channels : [undefined]).map((channel) => ({
+      section: 'ambience',
+      channel,
+      label: channel ? `Ambience ${channel.toUpperCase()}` : 'Ambience',
+      detail: reverb,
+      bypassed: ambience?.type === ReverbType.Thru,
+    })),
+    input: lanes(route?.AmbienceInput),
+    output: 'dual',
+  });
+  return stages;
+}
+
+type Wire = [start: number, end: number, part?: 'first' | 'last'];
+
+function wires(output: Lanes, input: Lanes, part?: Wire[2]): Wire[] {
+  const from = lanePositions[output];
+  const to = lanePositions[input];
+  if (from.length === to.length) {
+    return from.map((start) => [start, start, part]);
+  }
+  return from.length > to.length
+    ? from.map((start) => [start, to[0], part])
+    : to.map((end) => [from[0], end, part]);
+}
+
+export function SignalChain({ view, options, active, draft, onSelect }: Props) {
+  const stages = routingStages(view, options);
+  const output = view.cab ? choiceLabel(cabinetModes, view.cab.outputMode) : undefined;
+  return (
+    <section className={styles.chain} aria-labelledby="signal-chain-title">
+      <div className={styles.topline}>
+        <h3 id="signal-chain-title">Signal chain</h3>
+        {output ? <span className={styles.routing}>Cabinet output · {output}</span> : null}
+      </div>
+      <div className={styles.canvas} data-external-loop={Boolean(view.loop) || undefined}>
+        {stages.map(({ tiles, input, output, mixDown }, index) => {
+          const next = stages[index + 1];
+          const loopRoute = tiles[0].loopRoute;
+          const showReturnChannels = loopRoute?.enabled && loopRoute.stereoReturn;
+          return (
+            <div
+              className={styles.stage}
+              key={tiles[0].section}
+              data-split={tiles.length > 1 || undefined}
+              data-dual-ports={input === 'dual' || output === 'dual' || undefined}
+            >
+              {tiles.map(
+                ({
+                  label,
+                  shortLabel,
+                  detail,
+                  linked,
+                  bypassed,
+                  loopRoute,
+                  positionLabel,
+                  ...block
+                }) => {
+                  const isLoop = block.section === 'loop';
+                  const dirty = Boolean(draft?.[block.section]);
+                  const selected =
+                    active?.section === block.section && active.channel === block.channel;
+                  return (
+                    <button
+                      key={block.channel ?? block.section}
+                      className={loopRoute ? `${styles.block} ${styles.loopBlock}` : styles.block}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-controls="patch-inspector"
+                      aria-description={loopRoute ? describeLoop(loopRoute) : undefined}
+                      aria-label={`${isLoop ? 'Send/Return, effects loop' : label}, ${detail}${linked ? ', linked' : ''}${dirty ? ', unsaved changes' : ''}`}
+                      title={`${label} · ${detail}${linked ? ' · Linked' : ''}${dirty ? ' · Unsaved changes' : ''}`}
+                      data-bypassed={bypassed || undefined}
+                      onClick={() => onSelect(block)}
+                    >
+                      {loopRoute ? (
+                        <>
+                          <EffectsLoopWiring {...loopRoute} />
+                          <span className={styles.loopHeading}>
+                            <span className={`${styles.blockTitle} ${styles.fullTitle}`}>
+                              {bypassed ? 'Effects loop off' : label}
+                            </span>
+                            <span className={`${styles.blockTitle} ${styles.shortTitle}`}>
+                              {bypassed ? 'Loop off' : 'Loop'}
+                            </span>
+                            <span className={styles.loopPosition}>
+                              {positionLabel}
+                              {loopRoute.direct && !bypassed ? ' · Direct mix' : ''}
+                            </span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className={styles.blockIcon} aria-hidden="true">
+                            {block.section !== 'loop' ? icons[block.section] : null}
+                            {linked ? <LinkSimpleIcon size={13} /> : null}
+                          </span>
+                          <span className={styles.blockTitle}>
+                            <span className={shortLabel ? styles.fullTitle : undefined}>
+                              {label}
+                            </span>
+                            {shortLabel ? (
+                              <span className={styles.shortTitle}>{shortLabel}</span>
+                            ) : null}
+                          </span>
+                          <span className={styles.blockDetail}>{detail}</span>
+                        </>
+                      )}
+                      {dirty ? (
+                        <span className={styles.dirtyMark} aria-hidden="true">
+                          *
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                }
+              )}
+              {next ? (
+                <div className={styles.wires} aria-hidden="true">
+                  {showReturnChannels
+                    ? lanePositions.dual.map((lane, index) => (
+                        <span
+                          className={styles.channelLabel}
+                          key={lane}
+                          style={{ '--channel-y': `${lane}%` } as CSSProperties}
+                        >
+                          {index === 0 ? 'A' : 'B'}
+                        </span>
+                      ))
+                    : null}
+                  {(mixDown && next.input === 'dual'
+                    ? [...wires(output, 'single', 'first'), ...wires('single', next.input, 'last')]
+                    : wires(output, next.input)
+                  ).map(([start, end, part]) => (
+                    <span className={styles.wireSegment} data-part={part} key={`${start}-${end}`}>
+                      <span
+                        className={styles.wire}
+                        style={
+                          {
+                            '--wire-start': start <= end ? '0%' : '100%',
+                            '--wire-end': start >= end ? '0%' : '100%',
+                            '--wire-top': `${Math.min(start, end)}%`,
+                            '--wire-height': `${Math.abs(start - end)}%`,
+                          } as CSSProperties
+                        }
+                      />
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

@@ -4,7 +4,6 @@ import { BankfileCloseRequested } from '../../../bindings/events';
 import {
   Service,
   type PatchEdit,
-  type PatchView,
   type Summary,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import {
@@ -65,6 +64,10 @@ export function useBankFileSession() {
   }, []);
 
   const requestClose = useCallback(() => {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && field.hasAttribute('data-commit-on-blur')) {
+      field.blur();
+    }
     if (operationInProgress.current) {
       closeAfterOperation.current = true;
     } else if (Object.keys(currentDrafts.current).length > 0) {
@@ -198,8 +201,6 @@ export function useBankFileSession() {
     },
     [memory, original, disabled, updateDrafts]
   );
-  const editAmp = useCallback((value: NonNullable<PatchView['amp']>) => edit('amp', value), [edit]);
-  const editCab = useCallback((value: NonNullable<PatchView['cab']>) => edit('cab', value), [edit]);
   const isPatchDirty = useCallback((number: number) => Boolean(drafts[number]), [drafts]);
 
   const save = useCallback(async () => {
@@ -240,6 +241,7 @@ export function useBankFileSession() {
         ampLevelMax: bank.ampLevelMax,
         cabOptions: bank.cabOptions,
         cabLevelMax: bank.cabLevelMax,
+        signal: bank.signal,
       },
       patches,
       selected,
@@ -247,16 +249,14 @@ export function useBankFileSession() {
       patchError: detail && 'error' in detail ? detail.error : null,
       view,
       dirty: Boolean(draft),
-      ampDirty: Boolean(draft?.amp),
-      cabDirty: Boolean(draft?.cab),
+      draft,
       pending: operation !== null,
       opening: operation === 'file',
       disabled,
       isPatchDirty,
       selectPatch,
       retryPatch,
-      editAmp,
-      editCab,
+      edit,
     },
     dirty,
     disabled,
