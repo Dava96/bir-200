@@ -41,6 +41,7 @@ func (s *session) summary() *Summary {
 		patches = append(patches, PatchRow{Memory: memory, Name: name})
 	}
 	return &Summary{
+		Signal:      signalOptions(),
 		Name:        filepath.Base(s.path),
 		Path:        s.path,
 		ReadOnly:    s.readOnly,

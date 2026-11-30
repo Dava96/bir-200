@@ -18,6 +18,7 @@ type Service struct {
 }
 
 type Summary struct {
+	Signal      SignalOptions    `json:"signal"`
 	Name        string           `json:"name"`
 	Path        string           `json:"path"`
 	ReadOnly    bool             `json:"readOnly"`

@@ -6,9 +6,11 @@ import (
 )
 
 type CabSettings struct {
-	A      CabChannel `json:"a"`
-	B      CabChannel `json:"b"`
-	Linked bool       `json:"linked"`
+	OutputMode cabinet.OutputMode `json:"outputMode"`
+	Adjust     int                `json:"adjust"`
+	A          CabChannel         `json:"a"`
+	B          CabChannel         `json:"b"`
+	Linked     bool               `json:"linked"`
 }
 
 type CabChannel struct {
@@ -37,7 +39,15 @@ func readCab(block *cabinet.Block) (*CabSettings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &CabSettings{A: a, B: b, Linked: linked}, nil
+	outputMode, err := block.OutputMode()
+	if err != nil {
+		return nil, err
+	}
+	adjust, err := block.Adjust()
+	if err != nil {
+		return nil, err
+	}
+	return &CabSettings{A: a, B: b, Linked: linked, OutputMode: outputMode, Adjust: int(adjust)}, nil
 }
 
 func readCabChannel(block *cabinet.Block, channel cabinet.Channel) (CabChannel, error) {
@@ -57,6 +67,13 @@ func readCabChannel(block *cabinet.Block, channel cabinet.Channel) (CabChannel, 
 }
 
 func (c CabSettings) apply(block *cabinet.Block) error {
+	block.SetLinked(c.Linked)
+	if err := block.SetOutputMode(c.OutputMode); err != nil {
+		return err
+	}
+	if err := block.SetAdjust(c.Adjust); err != nil {
+		return err
+	}
 	if err := c.A.apply(block, cabinet.A); err != nil {
 		return err
 	}
@@ -101,7 +118,6 @@ func (c *CabSettings) Block() (*cabinet.Block, error) {
 		return nil, nil
 	}
 	var block cabinet.Block
-	block.SetLinked(c.Linked)
 	if err := c.apply(&block); err != nil {
 		return nil, err
 	}

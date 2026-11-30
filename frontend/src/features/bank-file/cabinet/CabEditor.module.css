@@ -24,11 +24,6 @@
   max-width: 620px;
 }
 
-.cabChannels {
-  align-self: flex-start;
-  min-width: 128px;
-}
-
 .editSection h3 {
   font-size: 23px;
   font-weight: 720;

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { SegmentedControl, Select } from '@mantine/core';
+import { useMemo } from 'react';
+import { Select, Switch } from '@mantine/core';
 import type {
   CabOption,
   CabChannel,
@@ -7,18 +7,17 @@ import type {
 } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { useDisplayPreferences } from '../../../app/displayPreferences';
 import { ParameterInput } from '../../../components/ParameterInput';
+import { cabinetModes, SignalChoice } from '../signal-chain/SignalChoice';
 import styles from './CabEditor.module.css';
 
-const channels = [
-  { value: 'a', label: 'A' },
-  { value: 'b', label: 'B' },
-];
 const emptyOptions: CabOption[] = [];
 
 type Props = {
   cab: CabSettings;
   options: CabOption[] | null;
+  channel: 'a' | 'b';
   levelMax: number;
+  adjustMax: number;
   disabled: boolean;
   onChange: (value: CabSettings) => void;
 };
@@ -42,9 +41,16 @@ function selectOptions(options: CabOption[], current: CabSettings['a']['selectio
   return data;
 }
 
-export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props) {
+export function CabEditor({
+  cab,
+  options,
+  channel,
+  levelMax,
+  adjustMax,
+  disabled,
+  onChange,
+}: Props) {
   const { controlStyle } = useDisplayPreferences();
-  const [channel, setChannel] = useState<'a' | 'b'>('a');
   const settings = cab[channel];
   const available = options ?? emptyOptions;
   const selection = available.find(({ value }) => value === settings.selection);
@@ -65,14 +71,23 @@ export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props)
   }
   return (
     <section className={styles.editSection} aria-labelledby="cabinet-title">
-      <h3 id="cabinet-title">Cabinet</h3>
-      <SegmentedControl
-        className={styles.cabChannels}
-        aria-label="Cabinet channel"
-        data={channels}
-        value={channel}
-        onChange={(value) => setChannel(value === 'b' ? 'b' : 'a')}
-      />
+      <h3 id="cabinet-title">{cab.linked ? 'Cabinet A/B' : `Cabinet ${channel.toUpperCase()}`}</h3>
+      <div className={`${styles.parameterGrid} ${styles.twoColumns}`}>
+        <Switch
+          label="Cabinet A/B Link"
+          description="Use Cabinet A settings for both channels."
+          checked={cab.linked}
+          disabled={disabled}
+          onChange={(event) => onChange({ ...cab, linked: event.currentTarget.checked })}
+        />
+        <SignalChoice
+          label="Output mode"
+          options={cabinetModes}
+          value={cab.outputMode}
+          disabled={disabled}
+          onChange={(outputMode) => onChange({ ...cab, outputMode })}
+        />
+      </div>
       <div className={`${styles.inlineControl} ${styles.cabSelect}`}>
         <label htmlFor="cab-selection">Cabinet / IR</label>
         <Select
@@ -103,6 +118,14 @@ export function CabEditor({ cab, options, levelMax, disabled, onChange }: Props)
           controlStyle={controlStyle}
           disabled={disabled}
           onChange={(directMix) => changeChannelSettings({ directMix })}
+        />
+        <ParameterInput
+          label="Cabinet adjust"
+          value={cab.adjust}
+          max={adjustMax}
+          controlStyle={controlStyle}
+          disabled={disabled}
+          onChange={(adjust) => onChange({ ...cab, adjust })}
         />
       </div>
     </section>
