@@ -3,6 +3,8 @@ import { Events } from '@wailsio/runtime';
 import { BankfileCloseRequested } from '../../../bindings/events';
 import {
   Service,
+  type DeviceSettingsEdit,
+  type EQSettings,
   type PatchEdit,
   type PatchRow,
   type Summary,
@@ -21,9 +23,14 @@ type Source = 'file' | 'recovery';
 type Confirmation = Source | 'close';
 type Operation = Source | 'save';
 
+const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null };
 const emptyPatches: NonNullable<Summary['patches']> = [];
 
 export type ListedPatch = PatchRow & { slot: number };
+
+function hasDeviceEdits(draft: DeviceSettingsEdit) {
+  return draft.eq !== null || Object.keys(draft.values ?? {}).length > 0;
+}
 
 function errorMessage(cause: unknown) {
   return cause instanceof Error ? cause.message : String(cause);
@@ -31,9 +38,11 @@ function errorMessage(cause: unknown) {
 
 export function useBankFileSession() {
   const [bank, setBank] = useState<Summary | null>(null);
+  const [backupRevision, setBackupRevision] = useState(0);
   const [memory, setMemory] = useState<number | null>(null);
   const [details, setDetails] = useState<PatchDetailsByMemory>({});
   const [drafts, setDrafts] = useState<PatchDrafts>({});
+  const [deviceDraft, setDeviceDraft] = useState(emptyDeviceEdit);
   const [order, setOrder] = useState<number[] | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -43,6 +52,7 @@ export function useBankFileSession() {
   const generation = useRef(0);
   const loadingPatches = useRef(new Set<number>());
   const currentDrafts = useRef<PatchDrafts>({});
+  const currentDeviceDraft = useRef(emptyDeviceEdit);
   const currentOrder = useRef<number[] | null>(null);
   const operationInProgress = useRef(false);
   const closeAfterOperation = useRef(false);
@@ -65,7 +75,8 @@ export function useBankFileSession() {
   const original = detail && 'view' in detail ? detail.view : null;
   const draft = memory !== null ? drafts[memory] : undefined;
   const view = original && draft ? applyPatchDraft(original, draft) : original;
-  const dirty = order !== null || Object.keys(drafts).length > 0;
+  const deviceDirty = hasDeviceEdits(deviceDraft);
+  const dirty = order !== null || Object.keys(drafts).length > 0 || deviceDirty;
   const disabled = Boolean(operation || bank?.readOnly);
 
   const closeApp = useCallback(() => {
@@ -86,7 +97,11 @@ export function useBankFileSession() {
     }
     if (operationInProgress.current) {
       closeAfterOperation.current = true;
-    } else if (currentOrder.current || Object.keys(currentDrafts.current).length > 0) {
+    } else if (
+      currentOrder.current ||
+      Object.keys(currentDrafts.current).length > 0 ||
+      hasDeviceEdits(currentDeviceDraft.current)
+    ) {
       setConfirmation('close');
     } else {
       closeApp();
@@ -107,6 +122,11 @@ export function useBankFileSession() {
   const updateDrafts = useCallback((next: PatchDrafts) => {
     currentDrafts.current = next;
     setDrafts(next);
+  }, []);
+
+  const updateDeviceDraft = useCallback((next: DeviceSettingsEdit) => {
+    currentDeviceDraft.current = next;
+    setDeviceDraft(next);
   }, []);
 
   const updateOrder = useCallback((next: number[] | null) => {
@@ -186,7 +206,9 @@ export function useBankFileSession() {
         generation.current++;
         loadingPatches.current = new Set();
         setBank(opened);
+        setBackupRevision((revision) => revision + 1);
         updateDrafts({});
+        updateDeviceDraft(emptyDeviceEdit);
         updateOrder(null);
         setDetails({});
         setSaved(false);
@@ -202,12 +224,16 @@ export function useBankFileSession() {
         finishOperation();
       }
     },
-    [finishOperation, loadPatch, updateDrafts, updateOrder]
+    [finishOperation, loadPatch, updateDeviceDraft, updateDrafts, updateOrder]
   );
 
   const requestOpen = useCallback(
     (source: Source) => {
-      if (currentOrder.current || Object.keys(currentDrafts.current).length > 0) {
+      if (
+        currentOrder.current ||
+        Object.keys(currentDrafts.current).length > 0 ||
+        hasDeviceEdits(currentDeviceDraft.current)
+      ) {
         setConfirmation(source);
       } else {
         void open(source);
@@ -245,6 +271,29 @@ export function useBankFileSession() {
     },
     [memory, original, disabled, updateDrafts]
   );
+  function editDeviceField(key: string, original: number, value: number) {
+    if (disabled || operationInProgress.current || closing.current) {
+      return;
+    }
+    const values = { ...currentDeviceDraft.current.values };
+    if (value === original) {
+      delete values[key];
+    } else {
+      values[key] = value;
+    }
+    setSaved(false);
+    updateDeviceDraft({ ...currentDeviceDraft.current, values });
+  }
+
+  function editDeviceEQ(value: EQSettings) {
+    if (disabled || operationInProgress.current || closing.current) {
+      return;
+    }
+    setSaved(false);
+    const eq = JSON.stringify(value) === JSON.stringify(bank?.deviceSettings.eq) ? null : value;
+    updateDeviceDraft({ ...currentDeviceDraft.current, eq });
+  }
+
   const isPatchDirty = (patch: ListedPatch) =>
     Boolean(drafts[patch.memory]) || patch.memory !== patch.slot;
 
@@ -253,9 +302,10 @@ export function useBankFileSession() {
       Boolean(entry)
     );
     const reordered = currentOrder.current;
+    const device = currentDeviceDraft.current;
     if (
       disabled ||
-      (!reordered && edits.length === 0) ||
+      (!reordered && edits.length === 0 && !hasDeviceEdits(device)) ||
       operationInProgress.current ||
       closing.current
     ) {
@@ -265,13 +315,16 @@ export function useBankFileSession() {
     setOperation('save');
     setError('');
     try {
-      const result = await Service.Save(edits, reordered ?? []);
+      const result = await Service.Save(edits, reordered ?? [], device);
       setRecoveryPath(result.recoveryPath);
       if (result.failure) {
         setError(result.failure);
         return;
       }
-      setBank((current) => current && { ...current, patches: result.patches });
+      setBank(
+        (current) =>
+          current && { ...current, patches: result.patches, deviceSettings: result.deviceSettings }
+      );
       if (reordered && memory !== null) {
         generation.current++;
         loadingPatches.current = new Set();
@@ -283,6 +336,7 @@ export function useBankFileSession() {
         setDetails((current) => commitPatchEdits(current, edits));
       }
       updateDrafts({});
+      updateDeviceDraft(emptyDeviceEdit);
       updateOrder(null);
       setSaved(true);
     } catch (cause) {
@@ -290,7 +344,7 @@ export function useBankFileSession() {
     } finally {
       finishOperation();
     }
-  }, [disabled, finishOperation, loadPatch, memory, updateDrafts, updateOrder]);
+  }, [disabled, finishOperation, loadPatch, memory, updateDeviceDraft, updateDrafts, updateOrder]);
 
   return {
     bank,
@@ -322,6 +376,11 @@ export function useBankFileSession() {
       retryPatch,
       edit,
     },
+    deviceDraft,
+    backupRevision,
+    deviceDirty,
+    editDeviceField,
+    editDeviceEQ,
     dirty,
     disabled,
     operation,

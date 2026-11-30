@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        domain: ${{ fromJSON(inputs.hardware && '["all"]' || '["amp","noise","loop","cabinet","eq","ambience"]') }}
+        domain: ${{ fromJSON(inputs.hardware && '["all"]' || '["amp","noise","loop","cabinet","eq","ambience","device-settings"]') }}
     env:
       GOPRIVATE: github.com/Dava96/bir-200-core
       BIR200_TEST_DOMAIN: ${{ matrix.domain }}

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { SegmentedControl, Switch } from '@mantine/core';
 import type {
   AmbienceSettings,
@@ -136,10 +137,12 @@ export function LoopEditor({ value, options, disabled, onChange }: EditorProps<L
 export function EQEditor({
   value,
   channel,
+  titlePrefix = 'EQ',
   options,
   disabled,
   onChange,
-}: EditorProps<EQSettings> & { channel: 'a' | 'b' }) {
+}: EditorProps<EQSettings> & { channel: 'a' | 'b'; titlePrefix?: string }) {
+  const titleId = useId();
   const { controlStyle } = useDisplayPreferences();
   const settings = value[channel];
   const parameters = settings.values ?? {};
@@ -155,11 +158,14 @@ export function EQEditor({
   }
 
   return (
-    <section className={styles.inspector} aria-labelledby="eq-title">
-      <h3 id="eq-title">{value.linked ? 'EQ A/B' : `EQ ${channel.toUpperCase()}`}</h3>
+    <section className={styles.inspector} aria-labelledby={titleId}>
+      <h3 id={titleId}>
+        {titlePrefix} {value.linked ? 'A/B' : channel.toUpperCase()}
+      </h3>
       <div className={styles.choices}>
         <Switch
           label="EQ A/B Link"
+          aria-label="EQ A/B Link"
           description="Use EQ A settings for both channels."
           checked={value.linked}
           disabled={disabled}

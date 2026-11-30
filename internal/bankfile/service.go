@@ -19,18 +19,19 @@ type Service struct {
 }
 
 type Summary struct {
-	Signal      SignalOptions    `json:"signal"`
-	Name        string           `json:"name"`
-	Path        string           `json:"path"`
-	ReadOnly    bool             `json:"readOnly"`
-	Patches     []PatchRow       `json:"patches"`
-	PatchNames  PatchNameLimits  `json:"patchNames"`
-	CabOptions  []CabOption      `json:"cabOptions"`
-	AmpModels   []AmpOption      `json:"ampModels"`
-	GainModes   []GainModeOption `json:"gainModes"`
-	GainMax     int              `json:"gainMax"`
-	AmpLevelMax int              `json:"ampLevelMax"`
-	CabLevelMax int              `json:"cabLevelMax"`
+	DeviceSettings DeviceSettings   `json:"deviceSettings"`
+	Signal         SignalOptions    `json:"signal"`
+	Name           string           `json:"name"`
+	Path           string           `json:"path"`
+	ReadOnly       bool             `json:"readOnly"`
+	Patches        []PatchRow       `json:"patches"`
+	PatchNames     PatchNameLimits  `json:"patchNames"`
+	CabOptions     []CabOption      `json:"cabOptions"`
+	AmpModels      []AmpOption      `json:"ampModels"`
+	GainModes      []GainModeOption `json:"gainModes"`
+	GainMax        int              `json:"gainMax"`
+	AmpLevelMax    int              `json:"ampLevelMax"`
+	CabLevelMax    int              `json:"cabLevelMax"`
 }
 
 func NewServiceWithPicker(chooseFile func() (string, error)) *Service {
@@ -107,18 +108,19 @@ func (s *Service) Patch(memory int) (*PatchView, error) {
 	return readPatch(patch), nil
 }
 
-func (s *Service) Save(edits []PatchEdit, order []int) (SaveResult, error) {
+func (s *Service) Save(edits []PatchEdit, order []int, device DeviceSettingsEdit) (SaveResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current == nil || s.current.readOnly {
 		return SaveResult{}, fmt.Errorf("open an editable backup first")
 	}
-	err := s.current.save(edits, order)
+	err := s.current.save(edits, order, device)
 	result := SaveResult{RecoveryPath: s.current.recoveryPath}
 	if err != nil {
 		result.Failure = err.Error()
 	} else {
 		result.Patches = s.current.patchRows()
+		result.DeviceSettings = readDeviceSettings(s.current.file.System)
 	}
 	return result, nil
 }

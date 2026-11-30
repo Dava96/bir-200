@@ -128,8 +128,16 @@
 
 @media (max-width: 800px) {
   .workspaceToolbar {
-    gap: 12px;
-    padding-left: 14px;
+    gap: 10px;
+    padding-inline: 14px 10px;
+  }
+
+  .toolbarActions {
+    gap: 6px;
+  }
+
+  .toolbarActions button {
+    padding-inline: 12px;
   }
 }
 
@@ -149,4 +157,45 @@
   .toolbarActions button {
     padding-inline: 8px;
   }
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.navigationRail {
+  display: flex;
+  flex: 0 0 52px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-block: 10px;
+  border-right: 1px solid var(--editor-strong-line);
+  background: var(--editor-rail);
+}
+
+.navigationRail .navigationButton {
+  color: var(--editor-muted);
+}
+
+.navigationRail .navigationButton[aria-current='page'] {
+  color: var(--editor-text);
+  box-shadow: inset 0 0 0 1px var(--editor-strong-line);
+}
+
+.navigationRail .navigationButton:focus-visible {
+  outline: 2px solid var(--editor-text);
+  outline-offset: 2px;
+}
+
+.editorStatus:not(:has(output:not(:empty), button)) {
+  padding: 0;
+  border: 0;
+}
+
+.editorStatus output:empty {
+  position: absolute;
 }

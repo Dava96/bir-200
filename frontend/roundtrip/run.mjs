@@ -8,15 +8,17 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright-core';
 import { installDriver } from './desktop.mjs';
+import { deviceSettingsDomain, runDeviceSettingsUI } from './device-settings.mjs';
 import { domains } from './domains.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 
-function run(command, args, cwd, capture = false) {
+function run(command, args, cwd, capture = false, env = process.env) {
   const result = spawnSync(command, args, {
     cwd,
     encoding: 'utf8',
+    env,
     stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
   });
   if (result.error) {
@@ -182,6 +184,25 @@ async function editBank(binary, folder, bank, domain, verify) {
   }
 }
 
+async function runDeviceSettings(editor, coreDirectory, folder, baseline) {
+  mkdirSync(folder, { recursive: true });
+  const env = { ...process.env, BIR200_SETTINGS_ROUNDTRIP_DIR: folder };
+  const seed = baseline
+    ? resolve(baseline)
+    : join(coreDirectory, 'internal', 'patchroundtrip', 'testdata', 'FRESH.alb');
+  const oracleArgs = ['-test.run=^TestDeviceSettingsRoundTripALB$', '-test.v'];
+  run(editor, oracleArgs, root, false, { ...env, BIR200_SETTINGS_ROUNDTRIP_SEED: seed });
+  const plan = JSON.parse(readFileSync(join(folder, 'plan.json'), 'utf8'));
+  const bank = join(folder, 'device-settings.alb');
+  for (const verify of [false, true]) {
+    await runDeviceSettingsUI(await launch(editor, folder, bank), folder, plan, verify);
+  }
+  process.stdout.write(
+    `${deviceSettingsDomain}: saved and reopened ${plan.controls.length} scalar settings and ${plan.eq.length * 2} Global EQ parameters\n`
+  );
+  run(editor, oracleArgs, root, false, { ...env, BIR200_SETTINGS_ROUNDTRIP_SEED: '' });
+}
+
 async function main() {
   if (process.platform !== 'win32') {
     throw new Error('The native desktop round trip requires Windows.');
@@ -195,7 +216,10 @@ async function main() {
     },
   });
   const selected = values.domain === 'all' ? Object.keys(domains) : [values.domain];
-  if (!selected.every((name) => Object.hasOwn(domains, name))) {
+  if (values.domain === 'all' && !values.baseline) {
+    selected.push(deviceSettingsDomain);
+  }
+  if (!selected.every((name) => name === deviceSettingsDomain || Object.hasOwn(domains, name))) {
     throw new Error(`Unknown domain: ${values.domain}`);
   }
   if (!['smoke', 'full'].includes(values.profile)) {
@@ -213,16 +237,24 @@ async function main() {
   const coreDirectory = process.env.BIR200_CORE_DIR
     ? resolve(process.env.BIR200_CORE_DIR)
     : run('go', ['list', '-m', '-f', '{{.Dir}}', 'github.com/Dava96/bir-200-core'], root, true);
-  if (!coreDirectory || !existsSync(join(coreDirectory, 'tools', 'patch-roundtrip'))) {
-    throw new Error('Set BIR200_CORE_DIR to a core checkout that contains tools/patch-roundtrip.');
+  if (selected.some((name) => Object.hasOwn(domains, name))) {
+    if (!coreDirectory || !existsSync(join(coreDirectory, 'tools', 'patch-roundtrip'))) {
+      throw new Error(
+        'Set BIR200_CORE_DIR to a core checkout that contains tools/patch-roundtrip.'
+      );
+    }
+    run('go', ['build', '-buildvcs=false', '-o', core, './tools/patch-roundtrip'], coreDirectory);
   }
-  run('go', ['build', '-buildvcs=false', '-o', core, './tools/patch-roundtrip'], coreDirectory);
   run('go', ['test', '-c', '-tags', 'production', '-o', editor, '.'], root);
 
   const failures = [];
   for (const name of selected) {
     const folder = join(output, name);
     try {
+      if (name === deviceSettingsDomain) {
+        await runDeviceSettings(editor, coreDirectory, folder, values.baseline);
+        continue;
+      }
       const args = ['plan', '-domain', name, '-profile', values.profile, '-dir', folder];
       if (values.baseline) {
         args.push('-baseline', resolve(values.baseline));

@@ -352,7 +352,8 @@
 
 @container (max-width: 460px) {
   .canvas {
-    grid-auto-columns: minmax(68px, 1fr);
+    --stage-gap: 9px;
+    grid-auto-columns: minmax(65px, 1fr);
     margin-inline: -4px;
     padding: 4px 4px calc(var(--loop-space) + 4px);
     overflow-x: auto;
