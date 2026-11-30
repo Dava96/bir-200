@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, readFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -26,7 +26,7 @@ copyFileSync(resolve(source), fixture);
 copyFileSync(resolve(bombadil), join(directory, 'bombadil'));
 copyFileSync(resolve(certificates), join(directory, 'ca-bundle.crt'));
 copyFileSync(join(suite, 'relay.mjs'), join(directory, 'relay.mjs'));
-copyFileSync(join(suite, 'device-settings.ts'), join(directory, 'device-settings.ts'));
+cpSync(join(suite, 'specs'), join(directory, 'specs'), { recursive: true });
 if (replay) {
   copyFileSync(resolve(replay), join(directory, 'replay.trace'));
 }
@@ -140,11 +140,11 @@ try {
       '--instrument-javascript=',
       ...(replay
         ? ['--reproduce', '/work/replay.trace']
-        : ['--time-limit', '60s', '--exit-on-violation']),
+        : ['--time-limit', '90s', '--exit-on-violation']),
       '--output-path',
       '/work/bombadil.trace',
       url,
-      '/work/device-settings.ts',
+      '/work/specs/index.ts',
     ],
     { stdio: 'inherit' }
   );
