@@ -19,7 +19,7 @@
 }
 
 .display-accent[data-checked] {
-  border-color: var(--mantine-primary-color-filled);
+  border-color: var(--mantine-color-text);
   background: var(--mantine-primary-color-light);
 }
 
@@ -38,6 +38,15 @@
 
 .display-picker[open] > summary {
   margin-bottom: 8px;
+}
+
+.display-picker-status {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.display-picker-status:empty {
+  position: absolute;
 }
 
 .display-preview {

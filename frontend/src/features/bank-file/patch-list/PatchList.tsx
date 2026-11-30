@@ -160,7 +160,7 @@ export function PatchList({
       <TextInput
         className={styles.patchSearch}
         aria-label="Search patches"
-        placeholder="Search patches…"
+        placeholder="Search…"
         leftSection={searchIcon}
         leftSectionPointerEvents="none"
         value={query}
@@ -211,9 +211,9 @@ export function PatchList({
             </UnstyledButton>
           );
         })}
-        {matches.length === 0 && search ? (
-          <p className={styles.noMatches}>No matching patches.</p>
-        ) : null}
+        <output className={styles.noMatches}>
+          {matches.length === 0 && search ? 'No matching patches.' : ''}
+        </output>
       </div>
       <VisuallyHidden component="output">{announcement}</VisuallyHidden>
     </aside>

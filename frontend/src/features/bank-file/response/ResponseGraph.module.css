@@ -56,6 +56,10 @@
   color: #bed0de;
 }
 
+.views label[data-active] {
+  color: #e9f0f6;
+}
+
 .views :global(.mantine-SegmentedControl-indicator) {
   background: #365464;
   box-shadow: none;
@@ -262,6 +266,18 @@
 @container (max-width: 510px) {
   .legend {
     column-gap: 8px;
+  }
+}
+
+@container (max-width: 340px) {
+  .header {
+    flex-wrap: wrap;
+    padding-block: 6px;
+  }
+
+  .views label {
+    padding-inline: 7px;
+    white-space: normal;
   }
 }
 

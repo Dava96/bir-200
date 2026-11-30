@@ -56,7 +56,8 @@
   font-weight: 800;
 }
 
-.noMatches {
+.noMatches:not(:empty) {
+  display: block;
   padding: 12px 17px;
   color: var(--editor-muted);
 }

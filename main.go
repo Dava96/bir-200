@@ -23,6 +23,7 @@ func run(editor *bankfile.Service, windows application.WindowsOptions) {
 	const minWindowWidth = 680
 	const minWindowHeight = 460
 	const closeRequested = "bankfile:close-requested"
+	windows.DisabledFeatures = append(windows.DisabledFeatures, "msWebView2EnableMinimalWindow")
 	application.RegisterEvent[application.Void](closeRequested)
 	canClose := func() bool {
 		if !bankfile.CloseNeedsApproval(editor) {

@@ -23,6 +23,8 @@ wails3 dev
 
 Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite handles React hot reload during development and produces the web assets for the desktop build.
 
+On Windows, BIR-200 disables WebView2's minimal window feature to work around an eyedropper regression in Runtime 158. Microsoft reports a fix in Runtime 159. [WebView2 issue #5825](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5825)
+
 ## Deterministic ALB round trips
 
 Run the Windows desktop test with an isolated WebView profile and disposable ALB files. The runner uses the pinned Core module. Set `BIR200_CORE_DIR` to use a local Core checkout. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.

@@ -178,6 +178,7 @@ export function DeviceSettingsPanel({
         <div className={styles.group} key={group.id}>
           {!eq.linked ? (
             <SegmentedControl
+              role="radiogroup"
               aria-label="Global EQ channel"
               value={channel}
               onChange={setEQChannel}

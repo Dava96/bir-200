@@ -180,6 +180,7 @@ export function EQEditor({
           }
         />
         <SegmentedControl
+          role="radiogroup"
           aria-label="EQ type"
           data={eqTypes}
           value={settings.graphic ? 'graphic' : 'parametric'}

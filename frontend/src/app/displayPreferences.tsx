@@ -2,12 +2,14 @@ import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { generateColors } from '@mantine/colors-generator';
 import {
   createTheme,
+  type CSSVariablesResolver,
   DEFAULT_THEME,
   localStorageColorSchemeManager,
   MantineProvider,
   SegmentedControl,
 } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
+import styles from './desktopShell.module.css';
 
 export const accentOptions = [
   { value: 'copper', label: 'Copper' },
@@ -35,6 +37,11 @@ const colorSchemeManager = localStorageColorSchemeManager({ key: 'bir-200-color-
 const defaultAccent = 'copper';
 const hexColour = /^#[\da-f]{6}$/i;
 const contrastLuminanceThreshold = 0.179;
+const cssVariablesResolver: CSSVariablesResolver = () => ({
+  variables: {},
+  light: { '--mantine-color-dimmed': '#625d58' },
+  dark: { '--mantine-color-dimmed': '#b2b4bd' },
+});
 
 export function DisplayProvider({ children }: { children: ReactNode }) {
   const [storedAccent, setStoredAccent] = useLocalStorage<string>({
@@ -70,6 +77,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
         autoContrast: true,
         luminanceThreshold: contrastLuminanceThreshold,
         defaultRadius: 'sm',
+        focusClassName: styles.focusRing,
         fontFamily: '"Segoe UI", system-ui, sans-serif',
         colors: {
           custom: generateColors(customAccent),
@@ -111,6 +119,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
   return (
     <MantineProvider
       theme={theme}
+      cssVariablesResolver={cssVariablesResolver}
       colorSchemeManager={colorSchemeManager}
       defaultColorScheme="auto"
     >

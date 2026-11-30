@@ -80,7 +80,7 @@
 }
 
 .parameter-knob:has(input:focus-visible) {
-  outline: 2px solid var(--mantine-primary-color-filled);
+  outline: 2px solid var(--mantine-color-text);
   outline-offset: 3px;
 }
 

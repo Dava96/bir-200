@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
+import { EyedropperIcon } from '@phosphor-icons/react/dist/csr/Eyedropper';
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix';
 import {
+  ActionIcon,
   Button,
   ColorInput,
   ColorPicker,
@@ -14,7 +16,7 @@ import {
   Text,
   useMantineColorScheme,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useEyeDropper } from '@mantine/hooks';
 import {
   accentOptions,
   type ControlStyle,
@@ -36,21 +38,35 @@ const styles = [
 
 const settingsIcon = <GearSixIcon size={17} aria-hidden />;
 const settingsCloseButton = { 'aria-label': 'Close application settings' };
-const eyeDropperButton = { 'aria-label': 'Pick accent colour from the screen' };
-
 function CustomAccent() {
   const { customAccent, setCustomAccent } = useDisplayPreferences();
+  const { supported: eyeDropperSupported, open: openEyeDropper } = useEyeDropper();
   const [typedColour, setTypedColour] = useState<string | null>(null);
   const [pickerColour, setPickerColour] = useState<string | null>(null);
+  const [screenPickStatus, setScreenPickStatus] = useState('');
   const resetTypedColour = useCallback(() => setTypedColour(null), []);
   const commitPickerColour = useCallback(
     (value: string) => {
       setCustomAccent(value);
       setPickerColour(null);
       setTypedColour(null);
+      setScreenPickStatus('');
     },
     [setCustomAccent]
   );
+
+  async function pickScreenColour() {
+    setScreenPickStatus('');
+    try {
+      const picked = await openEyeDropper();
+      if (picked) {
+        commitPickerColour(picked.sRGBHex);
+        setScreenPickStatus(`Picked ${picked.sRGBHex}.`);
+      }
+    } catch {
+      setScreenPickStatus('No colour picked. Enter a hex value or use Colour picker.');
+    }
+  }
 
   return (
     <Stack gap="xs">
@@ -58,12 +74,28 @@ function CustomAccent() {
         label="Custom accent colour"
         format="hex"
         value={pickerColour ?? typedColour ?? customAccent}
-        onChange={setTypedColour}
+        onChange={(value) => {
+          setTypedColour(value);
+          setScreenPickStatus('');
+        }}
         onChangeEnd={setCustomAccent}
         onBlur={resetTypedColour}
         withPicker={false}
-        eyeDropperButtonProps={eyeDropperButton}
+        withEyeDropper={false}
+        rightSection={
+          eyeDropperSupported ? (
+            <ActionIcon
+              aria-label="Pick accent colour from the screen"
+              color="gray"
+              variant="subtle"
+              onClick={pickScreenColour}
+            >
+              <EyedropperIcon size={16} aria-hidden />
+            </ActionIcon>
+          ) : undefined
+        }
       />
+      <output className="display-picker-status">{screenPickStatus}</output>
       <details className="display-picker">
         <summary>Colour picker</summary>
         <ColorPicker

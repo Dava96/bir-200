@@ -233,15 +233,24 @@ async function editGlobalEQ(page, plan, verify) {
 }
 
 async function checkRecoveryCopy(page, folder) {
-  await page.getByRole('button', { name: 'Recovery copy', exact: true }).click();
+  const recovery = page.getByRole('button', { name: 'Recovery copy', exact: true });
+  const openRecovery = page.getByRole('button', { name: 'Open recovery copy', exact: true });
+  const focused = page.locator(':focus');
+  await recovery.press('Enter');
+  await openRecovery.and(focused).waitFor();
+  await page.keyboard.press('Escape');
+  await recovery.and(focused).waitFor();
+  await recovery.press('Enter');
   const recoveryPath = await page
     .getByText('Original backup', { exact: true })
     .locator('..')
     .locator('p')
     .textContent();
   assert.deepEqual(readFileSync(recoveryPath), readFileSync(join(folder, 'baseline.alb')));
-  await page.getByRole('button', { name: 'Open recovery copy', exact: true }).click();
+  await openRecovery.and(focused).waitFor();
+  await page.keyboard.press('Enter');
   await page.getByText('Recovery copy · read-only', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Open backup', exact: true }).and(focused).waitFor();
   assert(await saveButton(page).isDisabled());
   await settingsTab(page, 'Phones').click();
   const volume = field(page, 'textbox', 'Headphone Volume');
@@ -271,8 +280,9 @@ export async function runDeviceSettingsUI(app, folder, plan, verify) {
       await page.screenshot({ path: join(folder, 'reopened-global-eq.png') });
     } else {
       await dirty.waitFor();
-      await save.click();
+      await save.press('Enter');
       await page.getByText('File saved', { exact: true }).waitFor();
+      await save.and(page.locator(':focus')).waitFor();
       await dirty.waitFor({ state: 'hidden' });
       assert(await save.isDisabled());
       await checkRecoveryCopy(page, folder);
