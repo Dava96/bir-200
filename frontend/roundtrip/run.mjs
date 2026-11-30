@@ -111,10 +111,42 @@ async function launch(binary, directory, fixture) {
   }
 }
 
+async function verifyNumericDraft(page, memory, domain) {
+  await page.locator(`button[data-memory="${memory}"]`).click();
+  const chain = page.locator('#patch-signal-chain');
+  await chain.getByRole('button', { name: new RegExp(`^${domain.section}`) }).click();
+
+  const label = domain.numericDraft;
+  const field = page.getByRole('textbox', { name: `${label} value`, exact: true });
+  const slider = page.getByRole('slider', { name: label, exact: true });
+  const original = await field.inputValue();
+  const maximum = Number(await slider.getAttribute('aria-valuemax'));
+  const atMaximum = Number(original) === maximum;
+  await field.fill(String(maximum + 1));
+  await field.press('Enter');
+  assert.equal(await field.getAttribute('aria-invalid'), 'true', `${label} rejected input`);
+
+  await slider.press(atMaximum ? 'ArrowLeft' : 'ArrowRight');
+  assert.equal(
+    await field.inputValue(),
+    String(Number(original) + (atMaximum ? -1 : 1)),
+    `${label} follows the slider`
+  );
+  assert.notEqual(await field.getAttribute('aria-invalid'), 'true');
+
+  await slider.press(atMaximum ? 'ArrowRight' : 'ArrowLeft');
+  assert.equal(await field.inputValue(), original, `${label} must show the restored slider value`);
+  assert.notEqual(await field.getAttribute('aria-invalid'), 'true', `${label} stayed valid`);
+  assert(await page.getByRole('button', { name: 'Save to File', exact: true }).isDisabled());
+}
+
 async function editBank(binary, folder, bank, domain, verify) {
   const app = await launch(binary, folder, join(folder, bank.file));
   let complete = false;
   try {
+    if (!verify && domain.numericDraft) {
+      await verifyNumericDraft(app.page, bank.rows[0].memory, domain);
+    }
     for (const row of bank.rows) {
       try {
         await app.page.evaluate((request) => window.runPatchRoundtrip(request), {

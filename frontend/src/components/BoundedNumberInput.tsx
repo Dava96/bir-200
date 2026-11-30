@@ -32,6 +32,9 @@ export function BoundedNumberInput({
 }: Props) {
   const [entry, setEntry] = useState<{ base: number; text: string; invalid: boolean } | null>(null);
   const current = entry?.base === value ? entry : null;
+  if (entry && !current) {
+    setEntry(null);
+  }
   const input = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const invalid = current?.invalid;
