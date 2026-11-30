@@ -9,25 +9,30 @@ import (
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
+	"github.com/Dava96/bir-200-core/signalchain"
 )
 
 type SignalOptions struct {
-	NoiseMax       int            `json:"noiseMax"`
-	LoopLevelMax   int            `json:"loopLevelMax"`
-	LoopAdjustMax  int            `json:"loopAdjustMax"`
-	CabAdjustMax   int            `json:"cabAdjustMax"`
-	AmbienceMin    int            `json:"ambienceMin"`
-	AmbienceMax    int            `json:"ambienceMax"`
-	AmbienceStep   int            `json:"ambienceStep"`
-	ToneMin        int            `json:"toneMin"`
-	ToneMax        int            `json:"toneMax"`
-	EffectLevelMax int            `json:"effectLevelMax"`
-	EQFrequencies  []eq.Frequency `json:"eqFrequencies"`
-	EQQFactors     []eq.QFactor   `json:"eqQFactors"`
+	Routing        []RoutingOption `json:"routing"`
+	EQGainMin      int             `json:"eqGainMin"`
+	EQGainMax      int             `json:"eqGainMax"`
+	NoiseMax       int             `json:"noiseMax"`
+	LoopLevelMax   int             `json:"loopLevelMax"`
+	LoopAdjustMax  int             `json:"loopAdjustMax"`
+	CabAdjustMax   int             `json:"cabAdjustMax"`
+	AmbienceMin    int             `json:"ambienceMin"`
+	AmbienceMax    int             `json:"ambienceMax"`
+	AmbienceStep   int             `json:"ambienceStep"`
+	ToneMin        int             `json:"toneMin"`
+	ToneMax        int             `json:"toneMax"`
+	EffectLevelMax int             `json:"effectLevelMax"`
+	EQFrequencies  []eq.Frequency  `json:"eqFrequencies"`
+	EQQFactors     []eq.QFactor    `json:"eqQFactors"`
 }
 
 func signalOptions() SignalOptions {
 	return SignalOptions{
+		Routing: signalRouting, EQGainMin: eq.MinGainDB, EQGainMax: eq.MaxGainDB,
 		NoiseMax: noisesuppressor.MaxValue, LoopLevelMax: sendreturn.MaxLevel,
 		LoopAdjustMax: sendreturn.MaxAdjust, CabAdjustMax: cabinet.MaxAdjust,
 		AmbienceMin: int(ambience.MinTime.Milliseconds()), AmbienceMax: int(ambience.MaxTime.Milliseconds()),
@@ -35,6 +40,37 @@ func signalOptions() SignalOptions {
 		ToneMax: ambience.MaxTone, EffectLevelMax: ambience.MaxLevel,
 		EQFrequencies: eq.Frequencies(), EQQFactors: eq.QFactors(),
 	}
+}
+
+type RoutingOption struct {
+	Settings signalchain.Settings `json:"settings"`
+	Route    signalchain.Route    `json:"route"`
+}
+
+var signalRouting = routingOptions()
+
+func routingOptions() []RoutingOption {
+	var options []RoutingOption
+	for _, output := range [...]cabinet.OutputMode{cabinet.MonoMix, cabinet.Stereo} {
+		for _, position := range [...]sendreturn.Position{sendreturn.PreCab, sendreturn.PostEQ} {
+			for _, mode := range [...]sendreturn.SignalMode{sendreturn.NormalMono, sendreturn.NormalStereo, sendreturn.DirectMixMono, sendreturn.DirectMixStereo} {
+				for _, enabled := range [...]bool{false, true} {
+					for _, reverb := range [...]ambience.Mode{ambience.Stereo, ambience.DualMono} {
+						settings := signalchain.Settings{
+							CabinetOutput: output, LoopPosition: position, LoopMode: mode,
+							LoopEnabled: enabled, AmbienceMode: reverb,
+						}
+						route, err := signalchain.Resolve(settings)
+						if err != nil {
+							panic(err)
+						}
+						options = append(options, RoutingOption{Settings: settings, Route: route})
+					}
+				}
+			}
+		}
+	}
+	return options
 }
 
 type NoiseSettings struct {

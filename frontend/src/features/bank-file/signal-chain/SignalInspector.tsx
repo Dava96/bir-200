@@ -26,8 +26,6 @@ type EditorProps<T> = {
 };
 
 const millisecondsPerSecond = 1000;
-const minEQGain = -20;
-const maxEQGain = 20;
 const parametricGains = [
   ['lowGain', 'Low gain'],
   ['lowMidGain', 'Low-mid gain'],
@@ -221,11 +219,11 @@ export function EQEditor({
           const gain = parameters[key];
           return gain === undefined ? null : (
             <ParameterInput
-              key={key}
+              key={`${channel}-${key}`}
               label={`${name} (dB)`}
               value={gain}
-              min={minEQGain}
-              max={maxEQGain}
+              min={options.eqGainMin}
+              max={options.eqGainMax}
               controlStyle={controlStyle}
               disabled={disabled}
               onChange={(next) => setParameter(key, next)}

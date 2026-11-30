@@ -64,6 +64,10 @@ export function useBankFileSession() {
   }, []);
 
   const requestClose = useCallback(() => {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement && field.hasAttribute('data-commit-on-blur')) {
+      field.blur();
+    }
     if (operationInProgress.current) {
       closeAfterOperation.current = true;
     } else if (Object.keys(currentDrafts.current).length > 0) {

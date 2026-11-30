@@ -1,5 +1,6 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { NumberInput, type NumberInputProps } from '@mantine/core';
+import styles from './BoundedNumberInput.module.css';
 
 const inputOrder: NumberInputProps['inputWrapperOrder'] = [
   'label',
@@ -29,61 +30,77 @@ export function BoundedNumberInput({
   onChange,
   ...inputProps
 }: Props) {
-  const [entry, setEntry] = useState<{ value: number; text: string } | null>(null);
-  const displayValue = entry?.value === value ? entry.text : value.toFixed(decimalScale);
+  const [entry, setEntry] = useState<{ base: number; text: string; invalid: boolean } | null>(null);
+  const current = entry?.base === value ? entry : null;
+  const input = useRef<HTMLInputElement>(null);
+  const errorId = useId();
+  const invalid = current?.invalid;
+  const errorProps: NumberInputProps['errorProps'] = { id: errorId, role: 'alert' };
+  const range = `${min.toFixed(decimalScale)}–${max.toFixed(decimalScale)}`;
+  const message =
+    step === 1 && decimalScale === 0
+      ? `Use whole numbers from ${range}.`
+      : `Use ${range} in steps of ${step}.`;
 
-  function inRange(next: number) {
-    return next >= min && next <= max;
-  }
-
-  function allowEntry({
-    floatValue,
-    value: text,
-  }: {
-    floatValue: number | undefined;
-    value: string;
-  }) {
-    if (floatValue === undefined) {
-      return text === '' || (text === '.' && decimalScale > 0) || min < 0;
+  useEffect(() => {
+    if (invalid && document.activeElement === input.current) {
+      document.getElementById(errorId)?.scrollIntoView({ block: 'nearest' });
     }
-    return inRange(floatValue) || (floatValue === 0 && min > 0 && min < 1);
-  }
+  }, [errorId, invalid]);
 
   function changeEntry(next: number | string) {
-    const number = next === '' ? NaN : Number(next);
-    const valid = inRange(number);
-    setEntry({ value: valid ? number : value, text: String(next) });
-    if (valid && number !== value) {
-      onChange(number);
-    }
+    setEntry({ base: value, text: String(next), invalid: false });
   }
 
-  function finishEntry() {
+  function commitEntry() {
+    if (!current) {
+      return;
+    }
+    const next = current.text === '' ? NaN : Number(current.text);
+    const scale = 10 ** decimalScale;
+    const offset = Math.round(next * scale) - Math.round(min * scale);
+    const valid =
+      next >= min &&
+      next <= max &&
+      next === Number(next.toFixed(decimalScale)) &&
+      offset % Math.round(step * scale) === 0;
+    if (!valid) {
+      setEntry({ ...current, invalid: true });
+      return;
+    }
+
     setEntry(null);
+    if (next !== value) {
+      onChange(next);
+    }
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
-      finishEntry();
+      commitEntry();
+    } else if (event.key === 'Escape' && current) {
+      setEntry(null);
     }
   }
 
   return (
     <NumberInput
       {...inputProps}
+      ref={input}
+      data-commit-on-blur
+      className={styles.root}
+      description={invalid ? undefined : inputProps.description}
       min={min}
       max={max}
       step={step}
       clampBehavior="none"
-      allowNegative
+      trimLeadingZeroesOnBlur={false}
       inputWrapperOrder={inputOrder}
-      allowDecimal={decimalScale > 0}
-      decimalScale={decimalScale}
-      allowLeadingZeros={false}
-      isAllowed={allowEntry}
-      value={displayValue}
+      value={current?.text ?? value.toFixed(decimalScale)}
+      error={invalid ? message : undefined}
+      errorProps={errorProps}
       onChange={changeEntry}
-      onBlur={finishEntry}
+      onBlur={commitEntry}
       onKeyDown={handleKeyDown}
     />
   );

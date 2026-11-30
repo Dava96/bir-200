@@ -104,6 +104,7 @@ export function CabEditor({
       </div>
       <div className={`${styles.parameterGrid} ${styles.twoColumns}`}>
         <ParameterInput
+          key={`mic-level-${channel}`}
           label="Mic level"
           value={settings.micLevel}
           max={levelMax}
@@ -112,6 +113,7 @@ export function CabEditor({
           onChange={(micLevel) => changeChannelSettings({ micLevel })}
         />
         <ParameterInput
+          key={`direct-mix-${channel}`}
           label="Direct mix"
           value={settings.directMix}
           max={levelMax}

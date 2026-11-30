@@ -1,0 +1,12 @@
+.root {
+  --mantine-color-error: var(--mantine-color-red-9);
+}
+
+[data-mantine-color-scheme='dark'] .root {
+  --mantine-color-error: var(--mantine-color-red-4);
+}
+
+.root [aria-invalid='true']:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}

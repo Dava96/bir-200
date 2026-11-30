@@ -14,6 +14,7 @@ import {
   Position,
   SignalMode,
 } from '../../../../bindings/github.com/Dava96/bir-200-core/sendreturn/models';
+import { Channels } from '../../../../bindings/github.com/Dava96/bir-200-core/signalchain/models';
 import type {
   PatchEdit,
   PatchView,
@@ -54,7 +55,7 @@ type Stage = {
 
 type Props = {
   view: PatchView;
-  options: Pick<Summary, 'ampModels' | 'cabOptions'>;
+  options: Pick<Summary, 'ampModels' | 'cabOptions' | 'signal'>;
   active: SignalBlock | null;
   draft: PatchEdit | undefined;
   onSelect: (block: SignalBlock) => void;
@@ -68,20 +69,26 @@ const icons: Record<Exclude<PatchSection, 'loop'>, ReactNode> = {
   ambience: <WavesIcon size={20} />,
 };
 
-function routingStages(view: PatchView, { ampModels, cabOptions }: Props['options']) {
+function lanes(channels: Channels | undefined): Lanes {
+  return channels === Channels.Dual ? 'dual' : 'single';
+}
+
+function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props['options']) {
   const { amp, cab, noise, loop, eq, ambience } = view;
-  const dualReturn =
-    loop?.mode === SignalMode.NormalStereo || loop?.mode === SignalMode.DirectMixStereo;
-  const monoMix = cab?.outputMode === OutputMode.MonoMix;
-  const postEQ = loop?.position === Position.PostEQ;
-  const loopDirect =
-    loop?.mode === SignalMode.DirectMixMono || loop?.mode === SignalMode.DirectMixStereo;
+  const position = loop?.position ?? Position.PreCab;
+  const route = signal.routing?.find(
+    ({ settings }) =>
+      settings.CabinetOutput === (cab?.outputMode ?? OutputMode.Stereo) &&
+      settings.LoopPosition === position &&
+      settings.LoopMode === (loop?.mode ?? SignalMode.NormalMono) &&
+      settings.LoopEnabled === (loop?.enabled ?? false) &&
+      settings.AmbienceMode === (ambience?.mode ?? Mode.Stereo)
+  )?.route;
+  const postEQ = position === Position.PostEQ;
   const loopPosition = loop ? choiceLabel(loopPositions, loop.position) : undefined;
   const loopMode = loopModes.find(({ value }) => value === loop?.mode)?.returnLabel;
-  const eqOutput = monoMix ? 'single' : 'dual';
-  const loopInput = postEQ && (!loop?.enabled || loopDirect) ? eqOutput : 'single';
-  const loopOutput = loop?.enabled && dualReturn ? 'dual' : loopInput;
-  const ambienceInput = postEQ ? (loop?.enabled ? 'dual' : loopOutput) : eqOutput;
+  const loopInput = lanes(route?.Loop.Input);
+  const loopOutput = lanes(route?.Loop.Output);
   const dualMono = ambience?.mode === Mode.DualMono;
 
   const stages: Stage[] = [
@@ -123,15 +130,16 @@ function routingStages(view: PatchView, { ampModels, cabOptions }: Props['option
         detail: loop ? `${loopPosition} · ${loop.enabled ? loopMode : 'Off'}` : 'Unavailable',
         bypassed: loop?.enabled === false,
         positionLabel: loopPosition,
-        loopRoute: loop
-          ? {
-              enabled: loop.enabled,
-              direct: loopDirect,
-              stereoReturn: dualReturn,
-              input: loopInput,
-              output: loopOutput,
-            }
-          : undefined,
+        loopRoute:
+          loop && route
+            ? {
+                enabled: loop.enabled,
+                direct: route.Loop.DirectMix,
+                stereoReturn: route.Loop.Return === Channels.Dual,
+                input: loopInput,
+                output: loopOutput,
+              }
+            : undefined,
       },
     ],
     input: loopInput,
@@ -179,7 +187,7 @@ function routingStages(view: PatchView, { ampModels, cabOptions }: Props['option
     }),
     input: 'dual',
     output: 'dual',
-    mixDown: monoMix,
+    mixDown: route?.EQOutput === Channels.Mono,
   });
 
   if (postEQ) {
@@ -196,7 +204,7 @@ function routingStages(view: PatchView, { ampModels, cabOptions }: Props['option
       detail: reverb,
       bypassed: ambience?.type === ReverbType.Thru,
     })),
-    input: dualMono ? 'dual' : ambienceInput,
+    input: lanes(route?.AmbienceInput),
     output: 'dual',
   });
   return stages;
