@@ -1,0 +1,67 @@
+name: Patch round-trip tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_ref:
+        description: Core commit or ref with the round-trip verifier
+        required: true
+        default: main
+      profile:
+        description: Coverage profile
+        type: choice
+        options: [smoke, full]
+        default: smoke
+
+permissions:
+  contents: read
+
+jobs:
+  roundtrip:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [amp, noise, loop, cabinet, eq, ambience]
+    env:
+      GOPRIVATE: github.com/Dava96/bir-200-core
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: Dava96/bir-200-core
+          ref: ${{ inputs.core_ref }}
+          token: ${{ secrets.CORE_READ_TOKEN }}
+          path: .roundtrip-core
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+      - name: Use the chosen core source in a temporary workspace
+        run: |
+          $desktop = $env:GITHUB_WORKSPACE
+          $core = Join-Path $desktop '.roundtrip-core'
+          Push-Location -LiteralPath $env:RUNNER_TEMP
+          go work init $desktop $core
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          "GOWORK=$(Join-Path $env:RUNNER_TEMP 'go.work')" >> $env:GITHUB_ENV
+          "BIR200_CORE_DIR=$core" >> $env:GITHUB_ENV
+      - name: Install dependencies
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go env GOPATH | ForEach-Object { Join-Path $_ bin } >> $env:GITHUB_PATH
+          npm --prefix frontend ci
+      - name: Run native round trip
+        env:
+          BIR200_TEST_DOMAIN: ${{ matrix.domain }}
+          BIR200_TEST_PROFILE: ${{ inputs.profile }}
+        run: wails3 task test:roundtrip

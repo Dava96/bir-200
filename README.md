@@ -23,6 +23,20 @@ wails3 dev
 
 Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite handles React hot reload during development and produces the web assets for the desktop build.
 
+## Deterministic patch round trips
+
+Run the Windows desktop test with an isolated WebView profile and disposable ALB files. Set `BIR200_CORE_DIR` to a core checkout that contains the shared matrix and verifier. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.
+
+```powershell
+$env:BIR200_CORE_DIR = 'C:/path/to/bir-200-core'
+wails3 task test:roundtrip
+node frontend/roundtrip/run.mjs --domain eq --profile full
+```
+
+The domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
+
+The **Patch round-trip tests** workflow runs the domains in separate Windows jobs. Supply an exact core commit for a reproducible cross-repository run. To test a physical pedal, capture its backup using the core tool, pass its path to the desktop runner with `--baseline`, then use the core hardware verifier on the resulting domain directory. See the [core tool instructions](https://github.com/Dava96/bir-200-core/tree/main/tools/patch-roundtrip).
+
 ## CI and releases
 
 GitHub Actions runs the project checks and scans Go and npm dependencies on pull requests from branches in this repository and pushes to `main`. The same checks run on demand from the Actions tab. The workflow skips fork and Dependabot pull requests because they lack access to the private core credential.

@@ -12,6 +12,7 @@ import (
 )
 
 type Service struct {
+	chooseFile            func() (string, error)
 	mu                    sync.Mutex
 	current               *session
 	closeApprovalRequired atomic.Bool
@@ -31,13 +32,25 @@ type Summary struct {
 	CabLevelMax int              `json:"cabLevelMax"`
 }
 
-func (s *Service) Open() (*Summary, error) {
+func NewServiceWithPicker(chooseFile func() (string, error)) *Service {
+	return &Service{chooseFile: chooseFile}
+}
+
+func pickBackup() (string, error) {
 	app := application.Get()
-	path, err := app.Dialog.OpenFile().
+	return app.Dialog.OpenFile().
 		AttachToWindow(app.Window.Current()).
 		SetTitle("Open an IR-200 backup").
 		AddFilter("IR-200 backup", "*.alb").
 		PromptForSingleSelection()
+}
+
+func (s *Service) Open() (*Summary, error) {
+	chooseFile := pickBackup
+	if s.chooseFile != nil {
+		chooseFile = s.chooseFile
+	}
+	path, err := chooseFile()
 	if err != nil {
 		if err.Error() == "cancelled by user" {
 			return nil, nil

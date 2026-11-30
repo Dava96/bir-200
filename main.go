@@ -14,12 +14,15 @@ import (
 var assets embed.FS
 
 func main() {
+	run(&bankfile.Service{}, application.WindowsOptions{})
+}
+
+func run(editor *bankfile.Service, windows application.WindowsOptions) {
 	const windowWidth = 1120
 	const windowHeight = 740
 	const minWindowWidth = 680
 	const minWindowHeight = 460
 	const closeRequested = "bankfile:close-requested"
-	editor := &bankfile.Service{}
 	application.RegisterEvent[application.Void](closeRequested)
 	canClose := func() bool {
 		if !bankfile.CloseNeedsApproval(editor) {
@@ -31,6 +34,7 @@ func main() {
 	app := application.New(application.Options{
 		Name:        "BIR-200",
 		Description: "Desktop editor and patch librarian for the BOSS IR-200",
+		Windows:     windows,
 		Services: []application.Service{
 			application.NewService(editor),
 			application.NewService(&responsepreview.Service{}),
