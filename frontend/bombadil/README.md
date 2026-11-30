@@ -8,7 +8,7 @@ node frontend/bombadil/run.mjs <ALB> <Linux Bombadil executable> <CA bundle>
 
 The launcher builds the native Windows test app and opens an isolated copy of the backup using its test picker. The specification has two phases.
 
-- [Device Settings](specs/screens/device-settings.ts) guarantees coverage of all nine tabs, every select option and switch, and valid and invalid numeric values. [Global EQ](specs/screens/global-eq.ts) covers both modes on both channels, including every frequency and Q option.
+- [Device Settings](specs/screens/device-settings.ts) coordinates coverage of all nine tabs, every select option and switch, and valid and invalid numeric values. [Input](specs/screens/input.ts) covers profile selection and all ten levels, [Output Select](specs/screens/output-select.ts) covers A/B linking, and [Global EQ](specs/screens/global-eq.ts) covers both modes on both channels.
 - [Workspace](specs/screens/workspace.ts) generates one action at a time from the current screen, tab, and draft. Headphone Volume and LCD Contrast edits accumulate across two tabs. Bombadil's native click actions navigate between Device Settings and Patches. Between actions, a property checks the visible setting against the draft, along with unsaved status and whether Save is enabled. Coverage properties require the campaign to carry a draft with both edits into Patches and to discard a draft through the desktop confirmation.
 
 [The specification entry point](specs/index.ts) exports the generators and properties. [Shared controls](specs/support.ts) provide DOM actions for inputs such as numeric fields. The launcher copies the whole specification directory so relative imports resolve inside the container.

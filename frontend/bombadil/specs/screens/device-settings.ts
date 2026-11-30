@@ -2,6 +2,8 @@ import { eventually } from '@antithesishq/bombadil';
 import { actions, extract } from '@antithesishq/bombadil/browser';
 import { step } from '../support.ts';
 import { eqProbe, eqProbes, probeEQLink } from './global-eq.ts';
+import { inputProfileProbes, probeInputPreference } from './input.ts';
+import { probeOutputSelect } from './output-select.ts';
 
 const sections = [
   'Input',
@@ -40,36 +42,8 @@ const open = step('open', async ({ document, button, tab, wait, clean }) => {
 });
 
 const probes = {
-  Input: async ({ field, probeSelect }) => {
-    await probeSelect(field('select', 'Input Preference'));
-  },
-  'Output Select': async ({ field, select, flip, check, dirty, probeSelect }) => {
-    const link = field('[role="switch"]', 'A/B Link');
-    const outputA = field('select', 'Output A Type');
-    const outputB = field('select', 'Output B Type');
-    const originalLink = link.checked;
-    const originalA = outputA.value;
-    const originalB = outputB.value;
-    check(outputB.disabled, originalLink, 'Output B availability follows link');
-    if (originalLink) {
-      await flip(link);
-    }
-    await probeSelect(outputB);
-    await select(outputB, originalB === '10' ? '0' : '10');
-    dirty();
-    const editedB = outputB.value;
-    await flip(link);
-    check(outputB.disabled, true, 'linked Output B disabled');
-    await probeSelect(outputA);
-    await select(outputA, originalA === '10' ? '0' : '10');
-    await flip(link);
-    check(outputB.value, editedB, 'unlinked Output B restores its independent draft');
-    await select(outputA, originalA);
-    await select(outputB, originalB);
-    if (originalLink) {
-      await flip(link);
-    }
-  },
+  Input: probeInputPreference,
+  'Output Select': probeOutputSelect,
   'Global EQ': probeEQLink,
 };
 
@@ -158,27 +132,8 @@ for (const channel of ['A', 'B']) {
     tests.set(name, step(name, eqProbe(channel, probe)));
   }
 }
-for (const profiles of [
-  [1, 2, 3, 4, 5],
-  [6, 7, 8, 9, 10],
-]) {
-  const name = `Input profiles ${profiles[0]}–${profiles.at(-1)}`;
-  tests.set(
-    name,
-    step(name, async ({ tab, wait, field, select, probeNumber, clean }) => {
-      const inputTab = tab('Input');
-      inputTab.click();
-      await wait(() => inputTab.getAttribute('aria-selected') === 'true', 'Input selected');
-      const profile = field('select', 'Setting');
-      const original = profile.value;
-      for (const index of profiles) {
-        await select(profile, `input${index}`);
-        clean();
-        await probeNumber(`Setting ${index} Level (dB)`, -20, 20);
-      }
-      await select(profile, original);
-    })
-  );
+for (const [name, probe] of inputProfileProbes) {
+  tests.set(name, probe);
 }
 
 export const deviceSettingsActions = actions(() => {
