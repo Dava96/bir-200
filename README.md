@@ -23,16 +23,19 @@ wails3 dev
 
 Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite handles React hot reload during development and produces the web assets for the desktop build.
 
-## Deterministic patch round trips
+## Deterministic ALB round trips
 
 Run the Windows desktop test with an isolated WebView profile and disposable ALB files. The runner uses the pinned Core module. Set `BIR200_CORE_DIR` to use a local Core checkout. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.
 
 ```powershell
 wails3 task test:roundtrip
 node frontend/roundtrip/run.mjs --domain eq --profile full
+node frontend/roundtrip/run.mjs --domain device-settings
 ```
 
-The domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
+The patch domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
+
+The local default also exercises Device Settings. Its save-and-reopen test covers all scalar controls and representative Global EQ edits in both modes. It checks the original recovery copy byte-for-byte and uses Core to verify the entire saved ALB.
 
 The **Patch round-trip tests** workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. For a manual hosted run, select the profile and optionally supply a different Core revision.
 

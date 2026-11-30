@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { createConnection, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const [source, bombadil, certificates, replay] = process.argv.slice(2);
+assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
+assert(
+  source && bombadil && certificates,
+  'Usage: node frontend/bombadil/run.mjs <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+);
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const suite = fileURLToPath(new URL('.', import.meta.url));
+const directory = mkdtempSync(join(tmpdir(), 'bir200-device-bombadil-'));
+const fixture = join(directory, 'settings.alb');
+const executable = join(directory, 'desktop.exe');
+const baseline = readFileSync(resolve(source));
+copyFileSync(resolve(source), fixture);
+copyFileSync(resolve(bombadil), join(directory, 'bombadil'));
+copyFileSync(resolve(certificates), join(directory, 'ca-bundle.crt'));
+copyFileSync(join(suite, 'relay.mjs'), join(directory, 'relay.mjs'));
+copyFileSync(join(suite, 'device-settings.ts'), join(directory, 'device-settings.ts'));
+if (replay) {
+  copyFileSync(resolve(replay), join(directory, 'replay.trace'));
+}
+process.stdout.write(`Bombadil artifacts: ${directory}\n`);
+
+function run(command, args, capture = false) {
+  const result = spawnSync(command, args, {
+    cwd: root,
+    encoding: 'utf8',
+    stdio: ['ignore', capture ? 'pipe' : 'inherit', 'inherit'],
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  assert.equal(result.status, 0, `${command} exit status`);
+  return result.stdout?.trim();
+}
+
+run('wails3', ['task', 'frontend:build']);
+run('go', ['test', '-c', '-o', executable, '.']);
+
+const socket = createServer().listen(0, '127.0.0.1');
+await once(socket, 'listening');
+const { port } = socket.address();
+await new Promise((done) => socket.close(done));
+
+const app = spawn(executable, [], {
+  cwd: directory,
+  windowsHide: true,
+  stdio: ['pipe', 'inherit', 'inherit'],
+  env: {
+    ...process.env,
+    BIR200_TEST_ALB: fixture,
+    BIR200_TEST_CDP_PORT: String(port),
+    BIR200_TEST_WEBVIEW_PROFILE: join(directory, 'webview'),
+  },
+});
+const appExited = once(app, 'exit');
+app.stdin.on('error', () => {});
+
+async function waitForApp() {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const target = targets.find((entry) => entry.url.startsWith('http://wails.localhost/'));
+      if (target) {
+        return target.url;
+      }
+    } catch {}
+    assert.equal(app.exitCode, null, 'Wails exited while starting');
+    await delay(100);
+  }
+  throw new Error('Wails did not expose the WebView2 test page');
+}
+
+let container;
+let control;
+try {
+  const url = await waitForApp();
+  container = run(
+    'docker',
+    [
+      'run',
+      '-d',
+      '--rm',
+      '-p',
+      '127.0.0.1::9490',
+      '--mount',
+      `type=bind,source=${directory},target=/work`,
+      'node:24-trixie-slim',
+      'node',
+      '/work/relay.mjs',
+    ],
+    true
+  );
+  const address = run('docker', ['port', container, '9490/tcp'], true);
+  const relayPort = Number(address.split(':').at(-1));
+  await delay(700);
+  control = createConnection(relayPort, '127.0.0.1');
+  await once(control, 'connect');
+  control.on('error', () => control.destroy());
+  control.write('CONTROL\n');
+  createInterface({ input: control }).on('line', (id) => {
+    const relay = createConnection(relayPort, '127.0.0.1');
+    const debuggerSocket = createConnection(port, '127.0.0.1');
+    relay.on('error', () => debuggerSocket.destroy());
+    debuggerSocket.on('error', () => relay.destroy());
+    relay.on('close', () => debuggerSocket.destroy());
+    debuggerSocket.on('close', () => relay.destroy());
+    relay.on('connect', () => {
+      relay.write(`${id}\n`);
+      relay.pipe(debuggerSocket).pipe(relay);
+    });
+  });
+  await delay(250);
+  const tester = spawn(
+    'docker',
+    [
+      'exec',
+      '-e',
+      'SSL_CERT_FILE=/work/ca-bundle.crt',
+      '-e',
+      'RUST_LOG=info',
+      container,
+      '/work/bombadil',
+      'browser',
+      'test-external',
+      '--remote-debugger',
+      'http://127.0.0.1:9491',
+      '--chrome-grant-permissions=',
+      '--instrument-javascript=',
+      ...(replay
+        ? ['--reproduce', '/work/replay.trace']
+        : ['--time-limit', '30s', '--exit-on-violation']),
+      '--output-path',
+      '/work/bombadil.trace',
+      url,
+      '/work/device-settings.ts',
+    ],
+    { stdio: 'inherit' }
+  );
+  const [status] = await once(tester, 'exit');
+  assert.equal(status, 0, 'Bombadil exit status');
+  assert(
+    readFileSync(fixture).equals(baseline),
+    'The reversible campaign changed the disposable ALB'
+  );
+  process.stdout.write('Disposable ALB is byte-for-byte unchanged.\n');
+} finally {
+  control?.destroy();
+  try {
+    if (container) {
+      run('docker', ['stop', '--timeout', '1', container], true);
+    }
+  } finally {
+    if (app.exitCode === null) {
+      app.stdin.end('q');
+      await Promise.race([appExited, delay(3500)]);
+      if (app.exitCode === null) {
+        app.kill();
+      }
+      await appExited;
+    }
+  }
+}

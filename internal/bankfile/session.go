@@ -3,6 +3,7 @@ package bankfile
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -26,9 +27,10 @@ type PatchRow struct {
 }
 
 type SaveResult struct {
-	RecoveryPath string     `json:"recoveryPath"`
-	Failure      string     `json:"failure"`
-	Patches      []PatchRow `json:"patches"`
+	DeviceSettings DeviceSettings `json:"deviceSettings"`
+	RecoveryPath   string         `json:"recoveryPath"`
+	Failure        string         `json:"failure"`
+	Patches        []PatchRow     `json:"patches"`
 }
 
 func (s *session) patchRows() []PatchRow {
@@ -46,27 +48,38 @@ func (s *session) patchRows() []PatchRow {
 
 func (s *session) summary() *Summary {
 	return &Summary{
-		Signal:      signalOptions(),
-		Name:        filepath.Base(s.path),
-		Path:        s.path,
-		ReadOnly:    s.readOnly,
-		Patches:     s.patchRows(),
-		PatchNames:  patchNames,
-		CabOptions:  cabinetOptions(s.file),
-		AmpModels:   ampModels,
-		GainModes:   gainModes,
-		GainMax:     amp.MaxGain,
-		AmpLevelMax: amp.MaxLevel,
-		CabLevelMax: cabinet.MaxLevel,
+		Signal:         signalOptions(),
+		DeviceSettings: readDeviceSettings(s.file.System),
+		Name:           filepath.Base(s.path),
+		Path:           s.path,
+		ReadOnly:       s.readOnly,
+		Patches:        s.patchRows(),
+		PatchNames:     patchNames,
+		CabOptions:     cabinetOptions(s.file),
+		AmpModels:      ampModels,
+		GainModes:      gainModes,
+		GainMax:        amp.MaxGain,
+		AmpLevelMax:    amp.MaxLevel,
+		CabLevelMax:    cabinet.MaxLevel,
 	}
 }
 
-func (s *session) save(edits []PatchEdit, order []int) error {
-	if len(edits) == 0 && len(order) == 0 {
+func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit) error {
+	hasDeviceEdits := len(device.Values) != 0 || device.EQ != nil
+	if len(edits) == 0 && len(order) == 0 && !hasDeviceEdits {
 		return nil
 	}
 	next := *s.file
 	next.UserPatch = slices.Clone(s.file.UserPatch)
+	if hasDeviceEdits {
+		next.System = maps.Clone(s.file.System)
+		for key, fields := range next.System {
+			next.System[key] = slices.Clone(fields)
+		}
+		if err := device.apply(next.System); err != nil {
+			return fmt.Errorf("device settings: %w", err)
+		}
+	}
 	for _, edit := range edits {
 		if err := edit.apply(&next); err != nil {
 			return fmt.Errorf("memory %03d: %w", edit.Memory, err)

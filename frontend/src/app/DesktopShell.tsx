@@ -1,10 +1,14 @@
+import { Activity, useState } from 'react';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
+import { ListBulletsIcon } from '@phosphor-icons/react/dist/csr/ListBullets';
+import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
-import { Alert, AppShell, Button, Modal, Popover } from '@mantine/core';
+import { ActionIcon, Alert, AppShell, Button, Modal, Popover, Tooltip } from '@mantine/core';
 import { BankFilePanel } from '../features/bank-file/BankFilePanel';
 import { useBankFileSession } from '../features/bank-file/useBankFileSession';
+import { DeviceSettingsPanel } from '../features/device-settings/DeviceSettingsPanel';
 import { DisplaySettings } from '../features/display/DisplaySettings';
 import styles from './desktopShell.module.css';
 
@@ -14,10 +18,21 @@ const confirmationCloseButton = { 'aria-label': 'Close discard confirmation' };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
+const destinations = [
+  { id: 'patches', label: 'Patches', Icon: ListBulletsIcon },
+  { id: 'device', label: 'Device Settings', Icon: SlidersHorizontalIcon },
+] as const;
+const railTooltipEvents = { hover: true, focus: true, touch: false };
+
 export function DesktopShell() {
+  const [screen, setScreen] = useState<(typeof destinations)[number]['id']>('patches');
   const {
     bank,
     patchEditor,
+    deviceDraft,
+    deviceDirty,
+    editDeviceField,
+    editDeviceEQ,
     dirty,
     disabled,
     operation,
@@ -77,35 +92,71 @@ export function DesktopShell() {
             {error}
           </Alert>
         ) : null}
-        {bank?.readOnly || saved || recoveryPath ? (
-          <div className={styles.editorStatus}>
-            {bank?.readOnly || saved ? (
-              <output>{bank?.readOnly ? 'Recovery copy · read-only' : 'File saved'}</output>
-            ) : null}
-            {recoveryPath ? (
-              <Popover position="bottom-end" width={300} trapFocus>
-                <Popover.Target>
-                  <Button
-                    variant="subtle"
-                    size="compact-sm"
-                    disabled={Boolean(operation)}
-                    leftSection={recoveryIcon}
-                  >
-                    Recovery copy
-                  </Button>
-                </Popover.Target>
-                <Popover.Dropdown>
-                  <strong>Original backup</strong>
-                  <p className={styles.recoveryLocation}>{recoveryPath}</p>
-                  <Button variant="default" size="xs" onClick={openRecovery}>
-                    Open recovery copy
-                  </Button>
-                </Popover.Dropdown>
-              </Popover>
-            ) : null}
-          </div>
-        ) : null}
-        <BankFilePanel editor={patchEditor} openFile={openFile} />
+        <div className={styles.editorStatus}>
+          {bank?.readOnly || saved ? (
+            <output>{bank?.readOnly ? 'Recovery copy · read-only' : 'File saved'}</output>
+          ) : null}
+          <output>{deviceDirty ? 'Unsaved device settings' : ''}</output>
+          {recoveryPath ? (
+            <Popover position="bottom-end" width={300} trapFocus>
+              <Popover.Target>
+                <Button
+                  variant="subtle"
+                  size="compact-sm"
+                  disabled={Boolean(operation)}
+                  leftSection={recoveryIcon}
+                >
+                  Recovery copy
+                </Button>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <strong>Original backup</strong>
+                <p className={styles.recoveryLocation}>{recoveryPath}</p>
+                <Button variant="default" size="xs" onClick={openRecovery}>
+                  Open recovery copy
+                </Button>
+              </Popover.Dropdown>
+            </Popover>
+          ) : null}
+        </div>
+        <div className={styles.workspace}>
+          <nav aria-label="Workspace" className={styles.navigationRail}>
+            {destinations.map(({ id, label, Icon }) => (
+              <Tooltip
+                key={id}
+                label={label}
+                position="right"
+                events={railTooltipEvents}
+                disabled={screen === id}
+              >
+                <ActionIcon
+                  className={styles.navigationButton}
+                  size={36}
+                  variant={screen === id ? 'light' : 'subtle'}
+                  aria-label={label}
+                  aria-current={screen === id ? 'page' : undefined}
+                  onClick={() => setScreen(id)}
+                >
+                  <Icon size={21} aria-hidden />
+                </ActionIcon>
+              </Tooltip>
+            ))}
+          </nav>
+          <Activity mode={screen === 'patches' ? 'visible' : 'hidden'}>
+            <BankFilePanel editor={patchEditor} openFile={openFile} />
+          </Activity>
+          <Activity mode={screen === 'device' ? 'visible' : 'hidden'}>
+            <DeviceSettingsPanel
+              bank={bank}
+              draft={deviceDraft}
+              disabled={disabled}
+              opening={operation === 'file'}
+              openFile={openFile}
+              onFieldChange={editDeviceField}
+              onEQChange={editDeviceEQ}
+            />
+          </Activity>
+        </div>
       </AppShell.Main>
       <Modal
         opened={confirmation !== null}

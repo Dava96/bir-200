@@ -1,0 +1,137 @@
+.screen {
+  --mantine-color-dimmed: var(--editor-muted);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 36px);
+  background: var(--editor-canvas);
+}
+
+.header,
+.tabs,
+.empty {
+  width: 100%;
+  max-width: 1050px;
+  margin-inline: auto;
+}
+
+.header {
+  margin-bottom: 16px;
+}
+
+.header h2 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.header p,
+.note {
+  color: var(--editor-muted);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.header p {
+  margin-top: 6px;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tabList {
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 4px 10px;
+  border-bottom: 1px solid var(--editor-line);
+}
+
+.tabList .tab {
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  color: var(--editor-muted);
+  font-weight: 600;
+}
+
+.tabList .tab[data-active] {
+  border-color: var(--editor-strong-line);
+  background: var(--editor-selected);
+  color: var(--editor-text);
+}
+
+.tabPanel {
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 4px 4px;
+  scrollbar-gutter: stable;
+}
+
+.tabList .tab:focus-visible,
+.tabPanel:focus-visible {
+  outline: 2px solid var(--editor-text);
+}
+
+.tabPanel:focus-visible {
+  outline-offset: -2px;
+}
+
+.groups {
+  display: grid;
+  gap: 14px;
+}
+
+.group {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(14px, 2.3vw, 24px);
+  border: 1px solid var(--editor-line);
+  border-radius: 8px;
+}
+
+.group > section,
+.fields {
+  width: 100%;
+}
+
+.group h3 {
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(205px, 100%), 1fr));
+  align-items: start;
+  gap: 12px 20px;
+}
+
+.groupHeading {
+  display: grid;
+  gap: 5px;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.screen
+  :is(input:not([type]), input[type='text'], select):enabled:not(:focus, [aria-invalid='true']) {
+  border-color: #85818a;
+}
+
+.screen :is(input:not([type]), input[type='text'], select):focus-visible {
+  outline: 2px solid var(--editor-text);
+  outline-offset: 1px;
+}
