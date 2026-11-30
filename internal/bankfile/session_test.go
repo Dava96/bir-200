@@ -99,22 +99,46 @@ func TestSaveRetainsTheSessionOpeningSnapshot(t *testing.T) {
 }
 
 func TestSaveRejectsInvalidEditsWithoutWriting(t *testing.T) {
-	s, original := testSession(t)
-	if err := s.save([]PatchEdit{
-		{Memory: 1, Amp: &AmpSettings{Gain: amp.MaxGain}},
-		{Memory: 1, Cab: &CabSettings{B: CabChannel{MicLevel: cabinet.MaxLevel + 1}}},
-	}); err == nil {
-		t.Fatal("saved an invalid edit batch")
+	const unsupportedFrequency = 22
+	cases := []struct {
+		domain string
+		edit   PatchEdit
+	}{
+		{"amplifier", PatchEdit{Amp: &AmpSettings{Gain: amp.MaxGain + 1}}},
+		{"cabinet", PatchEdit{Cab: &CabSettings{B: CabChannel{MicLevel: cabinet.MaxLevel + 1}}}},
+		{"noise suppressor", PatchEdit{Noise: &NoiseSettings{Release: noisesuppressor.MaxValue + 1}}},
+		{"send/return", PatchEdit{Loop: &LoopSettings{ReturnLevel: sendreturn.MaxLevel + 1}}},
+		{"equalizer", PatchEdit{EQ: &EQSettings{B: EQChannel{Values: map[string]float64{"lowMidFrequency": unsupportedFrequency}}}}},
+		{"ambience", PatchEdit{Ambience: &AmbienceSettings{TimeMS: int((ambience.MinTime + ambience.TimeStep/2).Milliseconds())}}},
 	}
-	if s.recoveryPath != "" || !bytes.Equal(readTestFile(t, s.path), original) {
+	for _, tc := range cases {
+		t.Run(tc.domain, func(t *testing.T) {
+			assertSaveRejectsInvalidEdit(t, tc.domain, tc.edit)
+		})
+	}
+}
+
+func assertSaveRejectsInvalidEdit(t *testing.T, domain string, edit PatchEdit) {
+	t.Helper()
+	s, original := testSession(t)
+	editor := &Service{current: s}
+	const memory = 1
+	edit.Memory = memory
+	result, err := editor.Save([]PatchEdit{
+		{Memory: memory, Amp: &AmpSettings{Gain: amp.MaxGain}}, edit,
+	})
+	if err != nil || !strings.Contains(result.Failure, domain+":") {
+		t.Fatalf("expected a %s save failure, got %+v, %v", domain, result, err)
+	}
+	if result.RecoveryPath != "" || !bytes.Equal(readTestFile(t, s.path), original) {
 		t.Fatal("invalid edit changed a file")
 	}
-	patch, err := s.file.Patch(1)
+	patch, err := editor.Patch(memory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gain, err := patch.Amp().Value(amp.Gain); err != nil || gain != 0 {
-		t.Fatalf("invalid batch changed in-memory gain to %d, %v", gain, err)
+	if patch.Amp == nil || patch.Amp.Gain != 0 {
+		t.Fatalf("invalid batch changed in-memory amplifier settings: %+v", patch.Amp)
 	}
 }
 
