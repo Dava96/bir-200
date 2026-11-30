@@ -46,6 +46,7 @@ function channel(side, fields) {
 export const domains = {
   amp: {
     section: 'Amp,',
+    numericDraft: 'Gain',
     fields: [
       choices('model', 'Amp model', ampModels),
       choices('gainMode', 'Gain mode', ['Low', 'Middle', 'High'], 'radio'),
@@ -60,6 +61,7 @@ export const domains = {
   },
   noise: {
     section: 'Noise Suppressor,',
+    numericDraft: 'Release',
     fields: [level('threshold', 'Threshold'), level('release', 'Release')],
   },
   loop: {
