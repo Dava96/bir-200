@@ -74,7 +74,9 @@ async function launch(binary, directory, fixture) {
     if (!browser) {
       throw new Error('Could not reach the Wails WebView');
     }
-    const page = browser.contexts()[0].pages()[0];
+    const [context] = browser.contexts();
+    assert(context, 'The Wails WebView did not expose a browser context');
+    const page = context.pages()[0] ?? (await context.waitForEvent('page', { timeout: 20000 }));
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
