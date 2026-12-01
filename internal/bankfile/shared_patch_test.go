@@ -59,11 +59,12 @@ func TestSharedPatchReplacesExistingMemoryWithDraftAndPreservedBlocks(t *testing
 		t.Fatal(err)
 	}
 	invalidText := header + "\n" + string(data)
-	if patch, err := editor.ReadSharedPatch(invalidText); patch != nil || err == nil || !strings.Contains(err.Error(), bank.InputKey) {
+	const invalidInputMessage = "BIR-200 couldn't paste this patch. It uses input profile 255, but the IR-200 supports profiles 1 to 10. Copy the patch again from the BIR-200 patch list, or ask the sender for a fresh copy."
+	if patch, err := editor.ReadSharedPatch(invalidText); patch != nil || err == nil || err.Error() != invalidInputMessage {
 		t.Fatalf("invalid clipboard preview: %v, %v", patch, err)
 	}
 	result, err = editor.Save([]PatchEdit{{Memory: destination, Replacement: invalidText}}, nil, DeviceSettingsEdit{})
-	if err != nil || !strings.Contains(result.Failure, bank.InputKey) || !bytes.Equal(readTestFile(t, s.path), original) {
+	if err != nil || !strings.Contains(result.Failure, invalidInputMessage) || !bytes.Equal(readTestFile(t, s.path), original) {
 		t.Fatalf("out-of-range replacement changed the file: %+v, %v", result, err)
 	}
 

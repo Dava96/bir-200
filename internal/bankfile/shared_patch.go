@@ -3,6 +3,7 @@ package bankfile
 import (
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -12,6 +13,7 @@ import (
 
 const sharedPatchPrefix = "BIR-200 Patch: "
 const maxSharedPatchSize = 64 * 1024
+const sharedPatchRetry = "Copy the patch again from the BIR-200 patch list, or ask the sender for a fresh copy."
 
 type SharedPatch struct {
 	Text       string     `json:"text"`
@@ -52,15 +54,19 @@ func decodeSharedPatch(text string) (*bank.Patch, error) {
 	text = strings.TrimSpace(text)
 	format, data, ok := strings.Cut(text, "\n")
 	if !ok || !strings.HasPrefix(strings.TrimSpace(format), sharedPatchPrefix) || len(text) > maxSharedPatchSize {
-		return nil, fmt.Errorf("expected a BIR-200 patch copied from the patch list")
+		return nil, fmt.Errorf("BIR-200 couldn't find a complete patch on the clipboard. %s", sharedPatchRetry)
 	}
 	var record bank.EncodedBlocks
 	if err := jsonv2.Unmarshal([]byte(data), &record); err != nil {
-		return nil, fmt.Errorf("invalid shared patch data")
+		return nil, fmt.Errorf("BIR-200 couldn't read the copied patch data. %s", sharedPatchRetry)
 	}
 	patch, err := bank.DecodeValidatedPatch(record)
+	if input, ok := errors.AsType[*bank.InputSettingError](err); ok {
+		return nil, fmt.Errorf("BIR-200 couldn't paste this patch. It uses input profile %d, but the IR-200 supports profiles %d to %d. %s",
+			input.Value, bank.MinInputSetting, bank.MaxInputSetting, sharedPatchRetry)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("invalid shared patch: %w", err)
+		return nil, fmt.Errorf("BIR-200 couldn't paste this patch because it contains missing or unsupported data. %s Details: %w", sharedPatchRetry, err)
 	}
 	return patch, nil
 }
