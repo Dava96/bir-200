@@ -29,6 +29,7 @@ import styles from './desktopShell.module.css';
 const header = { height: { base: 92, xs: 68 } };
 const confirmationTransition = { duration: 0 };
 const confirmationCloseButton = { 'aria-label': 'Close discard confirmation' };
+const previewWarningCloseButton = { 'aria-label': 'Dismiss live preview warning' };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
@@ -76,8 +77,12 @@ export function DesktopShell() {
     error,
     saved,
     patchNotice,
+    liveNotice,
     recoveryPath,
     confirmation,
+    closeError,
+    closeWithoutPreviewCleanup,
+    dismissCloseError,
     openFile,
     openRecovery,
     connectDevice,
@@ -123,7 +128,7 @@ export function DesktopShell() {
   };
 
   useEffect(() => {
-    if (!returnFocus.current || confirmation || operation || wavFile) {
+    if (!returnFocus.current || confirmation || closeError || operation || wavFile) {
       return;
     }
     const trigger = returnFocus.current;
@@ -137,7 +142,11 @@ export function DesktopShell() {
             : openBackupButton.current;
       target?.focus();
     }
-  }, [confirmation, operation, wavFile]);
+  }, [confirmation, closeError, operation, wavFile]);
+
+  const handleDismissCloseError = useCallback(() => {
+    returnFocus.current = dismissCloseError() ?? openBackupButton.current;
+  }, [dismissCloseError]);
 
   const handleOpenFile = useCallback(() => {
     const trigger = document.activeElement;
@@ -274,6 +283,9 @@ export function DesktopShell() {
           <output aria-live="polite" aria-atomic="true">
             {patchNotice}
           </output>
+          <output aria-live="polite" aria-atomic="true">
+            {liveNotice}
+          </output>
           <output>
             {deviceDirty
               ? 'Unsaved device settings'
@@ -382,6 +394,23 @@ export function DesktopShell() {
           <Button onClick={confirmDiscard}>
             {confirmation === 'close' ? 'Discard and close' : 'Discard changes'}
           </Button>
+        </div>
+      </Modal>
+      <Modal
+        opened={Boolean(closeError)}
+        onClose={handleDismissCloseError}
+        title="Could not clear live preview"
+        closeButtonProps={previewWarningCloseButton}
+        transitionProps={confirmationTransition}
+        centered
+      >
+        <p>{closeError}</p>
+        <p>Reselect the memory on the IR-200 to load its stored settings after closing.</p>
+        <div className={styles.confirmActions}>
+          <Button variant="default" data-autofocus onClick={handleDismissCloseError}>
+            Keep editing
+          </Button>
+          <Button onClick={closeWithoutPreviewCleanup}>Close without clearing preview</Button>
         </div>
       </Modal>
       <RestoreBackupDialog
