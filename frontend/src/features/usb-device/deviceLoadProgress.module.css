@@ -15,7 +15,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .deviceProgressPending {
-    animation: deviceProgressSlide 1.4s linear infinite;
+    animation: deviceProgressSlide 1.4s linear 3;
   }
 }
 

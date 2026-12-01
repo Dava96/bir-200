@@ -70,6 +70,8 @@ export function DesktopShell() {
     dirty,
     disabled,
     operation,
+    deviceLoadPercent,
+    restoreStartedAt,
     closePending,
     error,
     saved,
@@ -97,17 +99,21 @@ export function DesktopShell() {
       ? connected
         ? 'Writing to the IR-200…'
         : 'Saving backup'
-      : operation
-        ? operationLabel[operation]
-        : exportPath
-          ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
-          : bank?.readOnly
-            ? 'Recovery copy · read-only'
-            : saved
-              ? connected
-                ? 'Written to IR-200'
-                : 'File saved'
-              : '';
+      : operation === 'import' && deviceLoadPercent !== null
+        ? 'Backup restored. Reading the IR-200…'
+        : operation === 'import' && restoreStartedAt !== null
+          ? 'Writing and verifying the backup on the IR-200…'
+          : operation
+            ? operationLabel[operation]
+            : exportPath
+              ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
+              : bank?.readOnly
+                ? 'Recovery copy · read-only'
+                : saved
+                  ? connected
+                    ? 'Written to IR-200'
+                    : 'File saved'
+                  : '';
   const confirmationAction = {
     file: 'Opening another backup',
     recovery: 'Opening the recovery copy',
@@ -253,17 +259,17 @@ export function DesktopShell() {
           </Alert>
         ) : null}
         <div className={styles.editorStatus}>
-          {operation === 'connect' || operation === 'import' ? (
+          <output aria-live="polite" aria-atomic="true">
+            {operationStatus}
+          </output>
+          {operation === 'connect' ||
+          (operation === 'import' && (restoreStartedAt !== null || deviceLoadPercent !== null)) ? (
             <DeviceLoadProgress
               key={operation}
-              restoring={operation === 'import'}
-              initialStatus={operationStatus}
+              percent={operation === 'connect' ? (deviceLoadPercent ?? 0) : deviceLoadPercent}
+              restoreStartedAt={restoreStartedAt}
             />
-          ) : (
-            <output aria-live="polite" aria-atomic="true">
-              {operationStatus}
-            </output>
-          )}
+          ) : null}
           <output>{closePending ? 'BIR-200 will close when this operation finishes.' : ''}</output>
           <output aria-live="polite" aria-atomic="true">
             {patchNotice}
