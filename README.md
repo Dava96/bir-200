@@ -35,7 +35,7 @@ Download the latest release for your platform.
 
 | Platform | Latest download |
 | --- | --- |
-| Windows x64 | [Windows executable](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-windows-amd64.exe) |
+| Windows x64 | [Windows release assets](https://github.com/Dava96/bir-200/releases/latest) |
 | macOS with Apple silicon | [macOS arm64 app](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-macos-arm64.zip) |
 | macOS with Intel | [macOS x64 app](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-macos-amd64.zip) |
 
@@ -79,7 +79,7 @@ npm --prefix frontend ci
 wails3 dev
 ```
 
-Use `wails3 build` to bundle the frontend and build the executable in `bin/`. On macOS, install the Xcode command line tools for the native build. The app uses the public version of Core pinned in `go.mod`. Go downloads and verifies it using `go.sum`. [Module dependencies](go.mod)
+Use `wails3 build` to bundle the frontend and build the executable in `bin/`. On Windows, the executable is `BIR-200 Editor.exe`. On macOS, install the Xcode command line tools for the native build. The app uses the public version of Core pinned in `go.mod`. Go downloads and verifies it using `go.sum`. [Module dependencies](go.mod)
 
 ## Contribute
 

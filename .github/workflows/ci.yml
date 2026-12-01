@@ -71,4 +71,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" bir-200-windows-amd64.exe bir-200-macos-arm64.zip bir-200-macos-amd64.zip --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" BIR-200-Editor-Windows-x64.exe bir-200-macos-arm64.zip bir-200-macos-amd64.zip --verify-tag --generate-notes

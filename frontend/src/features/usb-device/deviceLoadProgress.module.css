@@ -8,3 +8,23 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+.deviceProgressPending {
+  transform: translateX(150%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deviceProgressPending {
+    animation: deviceProgressSlide 1.4s linear 3;
+  }
+}
+
+@keyframes deviceProgressSlide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(400%);
+  }
+}
