@@ -7,7 +7,7 @@
 [![Build macOS](https://github.com/Dava96/bir-200/actions/workflows/build-macos.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/build-macos.yml)
 [![Bombadil desktop tests](https://github.com/Dava96/bir-200/actions/workflows/bombadil.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/bombadil.yml)
 
-BIR-200 is an independent desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
+BIR-200 is an independent desktop patch editor and librarian for the BOSS IR-200. Change amp models, cabinets, effects, and device settings in an `.alb` backup or directly over USB MIDI. Back up and restore the pedal, share patches, or upload WAV cabinet impulse responses. [BIR-200 Core](https://github.com/Dava96/bir-200-core) handles backup files and device communication.
 
 ## Watch the demos
 
@@ -19,9 +19,15 @@ https://github.com/user-attachments/assets/e4a61fe7-a23f-454f-be37-423104168bb5
 
 ### Edit a connected IR-200
 
-Connect by USB, rename a patch, and write the change to the pedal. The demo shows how to verify the change, export a backup, and open the backup restore and WAV import dialogs.
+Change a patch's amp and cabinet over USB MIDI. Write the patch to the pedal, export an `.alb` backup, restore the original backup, and upload a WAV impulse response to an empty user IR slot.
 
-https://github.com/user-attachments/assets/e7e5ccd0-94a0-4731-804d-babbf437717c
+https://github.com/user-attachments/assets/1daf6642-dd7d-4d85-9227-925fa5e4166f
+
+### Share a patch
+
+Copy a patch to the clipboard and send the complete text. The recipient copies the text and selects **Paste** on a destination memory. Choose **Copy Patch with User IRs** to include the patch's user IRs.
+
+https://github.com/user-attachments/assets/3ffb1427-a467-4b6f-9f90-43445df520be
 
 ## Get the app
 
