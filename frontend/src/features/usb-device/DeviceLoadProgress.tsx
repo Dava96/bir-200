@@ -35,6 +35,7 @@ export function DeviceLoadProgress({
       <div className={styles.deviceLoadProgress}>
         <Progress
           size="sm"
+          color="var(--editor-accent)"
           value={percent ?? pendingProgressWidth}
           aria-label={percent !== null ? 'Reading the IR-200' : undefined}
           aria-hidden={percent === null ? true : undefined}
