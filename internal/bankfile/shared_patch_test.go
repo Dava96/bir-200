@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Dava96/bir-200-core/assignment"
+	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
 	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/ir/wav"
@@ -155,5 +156,61 @@ func TestCopyWithUserIRsUsesTheCabinetDraft(t *testing.T) {
 	}
 	if got, err := patch.Cabinet().Selection(cabinet.A); err != nil || got == selection {
 		t.Fatal("preparing the copy changed the original patch")
+	}
+}
+
+func TestCorruptedSharedIRCannotBePastedOrSaved(t *testing.T) {
+	const memory, slot = 1, 7
+	source := &backup.File{}
+	coefficients := make([]byte, wav.CoefficientWordCount*wav.CoefficientWordBytes)
+	if err := source.ImportImpulseResponseCoefficients(slot, "Shared IR", "shared.wav", coefficients); err != nil {
+		t.Fatal(err)
+	}
+	patch, err := bank.FactoryPatch(memory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selection, err := cabinet.UserImpulseResponse(slot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch.Cabinet().SetLinked(true)
+	if err := patch.Cabinet().SetSelection(cabinet.A, selection); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := source.BundlePatch(patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err := newSharedPatch(patch, bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	destination, original := testSession(t)
+	editor := &Service{current: destination}
+	preview, err := editor.ReadSharedPatch(shared.Text, nil)
+	if err != nil || preview.NewIRCount != 1 {
+		t.Fatalf("valid bundle should plan one new IR import: %v", err)
+	}
+
+	header, _, _ := strings.Cut(shared.Text, "\n")
+	entry := &bundle.UserIRs[0]
+	entry.Coefficients = entry.Coefficients[:len(entry.Coefficients)-1]
+	corrupted, err := json.Marshal(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := header + "\n" + string(corrupted)
+	const irError = "user IR slot 7"
+	if preview, err := editor.ReadSharedPatch(text, nil); preview != nil || err == nil || !strings.Contains(err.Error(), irError) {
+		t.Fatalf("expected an IR validation error before staging: %v", err)
+	}
+	result, err := editor.Save([]PatchEdit{{Memory: memory, Replacement: text}}, nil, DeviceSettingsEdit{})
+	if err != nil || !strings.Contains(result.Failure, irError) || result.RecoveryPath != "" {
+		t.Fatalf("expected an IR validation error before saving: %+v, %v", result, err)
+	}
+	if !bytes.Equal(readTestFile(t, destination.path), original) || len(destination.file.ImpulseResponseData) != 0 {
+		t.Fatal("rejected paste changed the destination backup")
 	}
 }
