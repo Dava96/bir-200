@@ -65,7 +65,7 @@ const executable = join(directory, 'desktop.exe');
 const usbTrace = join(directory, 'usb-reads.log');
 const usbExport = join(directory, 'usb-export.alb');
 let baseline = readFileSync(resolve(source));
-copyFileSync(resolve(source), fixture);
+writeFileSync(fixture, baseline);
 if (mixed) {
   copyFileSync(fixture, join(directory, 'baseline.alb'));
 }
