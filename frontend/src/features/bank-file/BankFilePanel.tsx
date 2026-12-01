@@ -135,16 +135,20 @@ function PatchWorkspace({ editor, openFile }: Props) {
   } = editor;
   const [block, setBlock] = useState(initialBlock);
   const [showResponse, setShowResponse] = useState(false);
-  const [storedChainHeight, setStoredChainHeight] = useLocalStorage<number>({
+  const [storedChainHeight, setStoredChainHeight] = useLocalStorage<number | null>({
     key: 'bir-200-signal-chain-height',
-    defaultValue: defaultChainHeight,
+    defaultValue: null,
     getInitialValueInEffect: false,
   });
   const { ref: splitterRef, height: splitHeight } = useElementSize<HTMLDivElement>();
   const preferredHeight =
-    Number.isFinite(storedChainHeight) && storedChainHeight >= minChainHeight
+    typeof storedChainHeight === 'number' &&
+    Number.isFinite(storedChainHeight) &&
+    storedChainHeight >= minChainHeight
       ? storedChainHeight
-      : defaultChainHeight;
+      : splitHeight > 0
+        ? Math.min(defaultChainHeight, Math.max(minChainHeight, Math.floor(splitHeight / 2)))
+        : defaultChainHeight;
   const maxChainHeight = Math.max(minChainHeight, splitHeight - minInspectorHeight - dividerSize);
   const chainHeight = splitHeight > 0 ? Math.min(preferredHeight, maxChainHeight) : preferredHeight;
   const paneSizes = useMemo<SplitterProps['sizes']>(() => [`${chainHeight}px`, 100], [chainHeight]);
@@ -162,7 +166,7 @@ function PatchWorkspace({ editor, openFile }: Props) {
       'aria-description': 'Use the Up and Down arrow keys to resize.',
       className: styles.splitHandle,
       'aria-controls': 'patch-signal-chain',
-      onDoubleClick: () => setStoredChainHeight(defaultChainHeight),
+      onDoubleClick: () => setStoredChainHeight(null),
     };
   }
 

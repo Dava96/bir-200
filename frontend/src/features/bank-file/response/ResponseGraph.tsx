@@ -208,6 +208,7 @@ export function ResponseGraph({ amp, cab }: { amp: AmpSettings | null; cab: CabS
         </div>
         <SegmentedControl
           className={styles.views}
+          role="radiogroup"
           aria-label="Response view"
           size="xs"
           data={linked ? linkedViews : views}

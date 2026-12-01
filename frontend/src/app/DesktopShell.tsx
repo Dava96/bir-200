@@ -5,7 +5,17 @@ import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { ListBulletsIcon } from '@phosphor-icons/react/dist/csr/ListBullets';
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
-import { ActionIcon, Alert, AppShell, Button, Modal, Popover, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  AppShell,
+  Button,
+  Modal,
+  Popover,
+  Tooltip,
+  VisuallyHidden,
+} from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import { BankFilePanel } from '../features/bank-file/BankFilePanel';
 import { useBankFileSession } from '../features/bank-file/useBankFileSession';
 import { DeviceSettingsPanel } from '../features/device-settings/DeviceSettingsPanel';
@@ -13,7 +23,7 @@ import { DisplaySettings } from '../features/display/DisplaySettings';
 import styles from './desktopShell.module.css';
 
 const header = { height: { base: 92, xs: 68 } };
-const confirmationTransition = { exitDuration: 0 };
+const confirmationTransition = { duration: 0 };
 const confirmationCloseButton = { 'aria-label': 'Close discard confirmation' };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
@@ -27,7 +37,10 @@ const railTooltipEvents = { hover: true, focus: true, touch: false };
 export function DesktopShell() {
   const [screen, setScreen] = useState<(typeof destinations)[number]['id']>('patches');
   const openBackupButton = useRef<HTMLButtonElement>(null);
-  const restoreOpenBackupFocus = useRef(false);
+  const saveBackupButton = useRef<HTMLButtonElement>(null);
+  const recoveryButton = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const [recoveryOpened, { toggle: toggleRecovery, close: closeRecovery }] = useDisclosure(false);
   const {
     bank,
     backupRevision,
@@ -51,17 +64,37 @@ export function DesktopShell() {
   } = useBankFileSession();
 
   useEffect(() => {
-    if (restoreOpenBackupFocus.current && !confirmation && !operation) {
-      restoreOpenBackupFocus.current = false;
-      openBackupButton.current?.focus();
+    if (!returnFocus.current || confirmation || operation) {
+      return;
+    }
+    const trigger = returnFocus.current;
+    returnFocus.current = null;
+    if (document.activeElement === document.body) {
+      const target =
+        trigger.isConnected && !trigger.matches(':disabled') ? trigger : openBackupButton.current;
+      target?.focus();
     }
   }, [confirmation, operation]);
 
-  function handleDiscard() {
-    if (confirmation === 'file') {
-      restoreOpenBackupFocus.current = true;
-    }
-    confirmDiscard();
+  function handleOpenFile() {
+    const trigger = document.activeElement;
+    returnFocus.current =
+      trigger instanceof HTMLElement && trigger !== document.body
+        ? trigger
+        : openBackupButton.current;
+    openFile();
+  }
+
+  function handleOpenRecovery() {
+    closeRecovery();
+    recoveryButton.current?.focus();
+    returnFocus.current = recoveryButton.current;
+    openRecovery();
+  }
+
+  function handleSave() {
+    returnFocus.current = saveBackupButton.current;
+    void save();
   }
 
   return (
@@ -84,18 +117,19 @@ export function DesktopShell() {
             variant="default"
             loading={operation === 'file'}
             disabled={Boolean(operation)}
-            onClick={openFile}
+            onClick={handleOpenFile}
             leftSection={openIcon}
           >
             Open backup
           </Button>
           <Button
+            ref={saveBackupButton}
             loading={operation === 'save'}
             disabled={disabled || !bank}
             aria-disabled={!dirty || undefined}
             data-disabled={!dirty || undefined}
             tabIndex={dirty ? undefined : -1}
-            onClick={save}
+            onClick={handleSave}
             title={bank && !bank.readOnly ? `Save edits to ${bank.path}` : undefined}
             leftSection={saveIcon}
           >
@@ -105,23 +139,46 @@ export function DesktopShell() {
         </div>
       </AppShell.Header>
       <AppShell.Main className={styles.main}>
+        <VisuallyHidden component="output">
+          {operation === 'save' ? 'Saving backup' : operation ? 'Opening backup' : ''}
+        </VisuallyHidden>
+        <VisuallyHidden component="output">
+          {bank && !bank.readOnly ? `Opened ${bank.name}` : ''}
+        </VisuallyHidden>
         {error ? (
           <Alert className={styles.workspaceError} color="red" role="alert">
             {error}
           </Alert>
         ) : null}
         <div className={styles.editorStatus}>
-          {bank?.readOnly || saved ? (
-            <output>{bank?.readOnly ? 'Recovery copy · read-only' : 'File saved'}</output>
-          ) : null}
-          <output>{deviceDirty ? 'Unsaved device settings' : ''}</output>
+          <output>
+            {bank?.readOnly ? 'Recovery copy · read-only' : saved ? 'File saved' : ''}
+          </output>
+          <output>
+            {deviceDirty
+              ? 'Unsaved device settings'
+              : dirty && (screen !== 'patches' || !patchEditor.dirty)
+                ? 'Unsaved backup edits'
+                : ''}
+          </output>
           {recoveryPath ? (
-            <Popover position="bottom-end" width={300} trapFocus>
+            <Popover
+              position="bottom-end"
+              width={300}
+              opened={recoveryOpened}
+              onDismiss={closeRecovery}
+              transitionProps={confirmationTransition}
+              returnFocus
+              trapFocus
+            >
               <Popover.Target>
                 <Button
+                  ref={recoveryButton}
+                  className={styles.recoveryButton}
                   variant="subtle"
                   size="compact-sm"
                   disabled={Boolean(operation)}
+                  onClick={toggleRecovery}
                   leftSection={recoveryIcon}
                 >
                   Recovery copy
@@ -130,7 +187,7 @@ export function DesktopShell() {
               <Popover.Dropdown>
                 <strong>Original backup</strong>
                 <p className={styles.recoveryLocation}>{recoveryPath}</p>
-                <Button variant="default" size="xs" onClick={openRecovery}>
+                <Button variant="default" size="xs" data-autofocus onClick={handleOpenRecovery}>
                   Open recovery copy
                 </Button>
               </Popover.Dropdown>
@@ -161,7 +218,7 @@ export function DesktopShell() {
             ))}
           </nav>
           <Activity mode={screen === 'patches' ? 'visible' : 'hidden'}>
-            <BankFilePanel editor={patchEditor} openFile={openFile} />
+            <BankFilePanel editor={patchEditor} openFile={handleOpenFile} />
           </Activity>
           <Activity mode={screen === 'device' ? 'visible' : 'hidden'}>
             <DeviceSettingsPanel
@@ -170,7 +227,7 @@ export function DesktopShell() {
               draft={deviceDraft}
               disabled={disabled}
               opening={operation === 'file'}
-              openFile={openFile}
+              openFile={handleOpenFile}
               onFieldChange={editDeviceField}
               onEQChange={editDeviceEQ}
             />
@@ -186,14 +243,18 @@ export function DesktopShell() {
         centered
       >
         <p>
-          {confirmation === 'close' ? 'Closing BIR-200' : 'Opening another backup'} will discard the
-          edits to {bank?.name}.
+          {confirmation === 'close'
+            ? 'Closing BIR-200'
+            : confirmation === 'recovery'
+              ? 'Opening the recovery copy'
+              : 'Opening another backup'}{' '}
+          will discard the edits to {bank?.name}.
         </p>
         <div className={styles.confirmActions}>
           <Button variant="default" data-autofocus onClick={cancelConfirmation}>
             Keep editing
           </Button>
-          <Button onClick={handleDiscard}>
+          <Button onClick={confirmDiscard}>
             {confirmation === 'close' ? 'Discard and close' : 'Discard changes'}
           </Button>
         </div>

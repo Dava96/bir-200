@@ -5,8 +5,8 @@
   --editor-line: #e0ddd9;
   --editor-strong-line: #cfcac5;
   --editor-text: #1c1a19;
-  --editor-muted: #625d58;
-  --editor-accent: var(--mantine-primary-color-8);
+  --editor-muted: var(--mantine-color-dimmed);
+  --editor-accent: color-mix(in srgb, var(--mantine-primary-color-8) 45%, var(--editor-text));
   --editor-selected: var(--mantine-primary-color-light);
   --editor-hover: #f0eeeb;
   --editor-mono: 'Cascadia Mono', ui-monospace, Consolas, monospace;
@@ -22,8 +22,7 @@
   --editor-line: #36373d;
   --editor-strong-line: #44464d;
   --editor-text: #eeeff1;
-  --editor-muted: #b2b4bd;
-  --editor-accent: var(--mantine-primary-color-4);
+  --editor-accent: color-mix(in srgb, var(--mantine-primary-color-4) 45%, var(--editor-text));
   --editor-hover: #303137;
 }
 
@@ -104,6 +103,10 @@
   font-size: var(--mantine-font-size-sm);
 }
 
+.editorStatus .recoveryButton {
+  color: var(--editor-text);
+}
+
 .confirmActions {
   display: flex;
   flex-wrap: wrap;
@@ -159,6 +162,20 @@
   }
 }
 
+@media (max-width: 430px) {
+  .toolbarActions button :global(.mantine-Button-section) {
+    display: none;
+  }
+
+  .workspaceBrand h1 {
+    font-size: 21px;
+  }
+
+  .openedFile {
+    flex: 1;
+  }
+}
+
 .workspace {
   display: flex;
   flex: 1;
@@ -198,4 +215,29 @@
 
 .editorStatus output:empty {
   position: absolute;
+}
+
+.focusRing:focus-visible {
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 2px;
+}
+
+:global(.mantine-Input-input):enabled:not([aria-invalid='true']) {
+  border-color: var(--mantine-color-dimmed);
+}
+
+:global(.mantine-Input-input):focus-visible {
+  outline: 2px solid var(--mantine-color-text);
+  outline-offset: 1px;
+}
+
+:global(.mantine-Switch-input):enabled + :global(.mantine-Switch-track),
+:global(.mantine-Switch-input):enabled
+  + :global(.mantine-Switch-track)
+  :global(.mantine-Switch-thumb) {
+  box-shadow: inset 0 0 0 1px var(--mantine-color-dimmed);
+}
+
+:global(.mantine-Switch-input):focus-visible + :global(.mantine-Switch-track) {
+  outline-color: var(--mantine-color-text);
 }

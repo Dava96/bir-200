@@ -5,6 +5,7 @@ import { SpeakerHifiIcon } from '@phosphor-icons/react/dist/csr/SpeakerHifi';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
 import { WavesIcon } from '@phosphor-icons/react/dist/csr/Waves';
 import { WaveSineIcon } from '@phosphor-icons/react/dist/csr/WaveSine';
+import { VisuallyHidden } from '@mantine/core';
 import {
   Mode,
   ReverbType,
@@ -266,7 +267,7 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                       type="button"
                       aria-pressed={selected}
                       aria-controls="patch-inspector"
-                      aria-description={loopRoute ? describeLoop(loopRoute) : undefined}
+                      aria-describedby={loopRoute ? 'effects-loop-routing' : undefined}
                       aria-label={`${isLoop ? 'Send/Return, effects loop' : label}, ${detail}${linked ? ', linked' : ''}${dirty ? ', unsaved changes' : ''}`}
                       title={`${label} · ${detail}${linked ? ' · Linked' : ''}${dirty ? ' · Unsaved changes' : ''}`}
                       data-bypassed={bypassed || undefined}
@@ -274,6 +275,9 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                     >
                       {loopRoute ? (
                         <>
+                          <VisuallyHidden component="span" id="effects-loop-routing">
+                            {describeLoop(loopRoute)}
+                          </VisuallyHidden>
                           <EffectsLoopWiring {...loopRoute} />
                           <span className={styles.loopHeading}>
                             <span className={`${styles.blockTitle} ${styles.fullTitle}`}>
