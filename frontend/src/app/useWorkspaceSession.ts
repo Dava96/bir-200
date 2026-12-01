@@ -1,32 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Events } from '@wailsio/runtime';
-import { BankfileCloseRequested, BankfileDeviceLoadProgress } from '../../../bindings/events';
+import { BankfileCloseRequested } from '../../bindings/events';
 import {
   Service,
   type CabOption,
   type DeviceSettingsEdit,
   type EQSettings,
   type PatchEdit,
-  type PatchRow,
   type PatchView,
   type SharedPatch,
   type Summary,
   type WAVFile,
-} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+} from '../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import {
   applyPatchDraft,
   commitPatchEdits,
   patchEdit,
+  type ListedPatch,
+  type PatchAction,
   type PatchDetails,
   type PatchDetailsByMemory,
   type PatchDrafts,
   type PatchEditSection,
   updatePatchDraft,
-} from './patchEdits';
+} from '../features/bank-file/patchEdits';
 
 type Source = 'file' | 'recovery' | 'connect' | 'disconnect' | 'import';
 type Confirmation = Source | 'close';
-type Operation = Source | 'save' | 'export' | 'wav' | 'choose-wav';
+type Operation = Source | 'save' | 'export' | 'wav' | 'choose-wav' | 'prepare-patch';
 type WAVDestination = { slot: number; channel: number };
 const openSource = {
   file: Service.Open,
@@ -34,12 +35,9 @@ const openSource = {
   connect: Service.ConnectDevice,
   import: Service.ImportDeviceBackup,
 };
-export type PatchAction = 'copy' | 'copy-with-user-irs' | 'paste' | 'duplicate' | 'delete';
 
 const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null, midiMap: {} };
 const emptyPatches: NonNullable<Summary['patches']> = [];
-
-export type ListedPatch = PatchRow & { slot: number };
 
 function hasDeviceEdits(draft: DeviceSettingsEdit) {
   return (
@@ -53,7 +51,7 @@ function errorMessage(cause: unknown) {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-export function useBankFileSession() {
+export function useWorkspaceSession() {
   const [bank, setBank] = useState<Summary | null>(null);
   const [backupRevision, setBackupRevision] = useState(0);
   const [memory, setMemory] = useState<number | null>(null);
@@ -65,7 +63,6 @@ export function useBankFileSession() {
   const [deviceDraft, setDeviceDraft] = useState(emptyDeviceEdit);
   const [order, setOrder] = useState<number[] | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
-  const [connectProgress, setConnectProgress] = useState(0);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -134,14 +131,6 @@ export function useBankFileSession() {
   }, [closeApp]);
 
   useEffect(() => Events.On(BankfileCloseRequested, requestClose), [requestClose]);
-  useEffect(
-    () =>
-      Events.On(BankfileDeviceLoadProgress, ({ data }) => {
-        const percent = Math.floor((data.Loaded * 100) / data.Total);
-        setConnectProgress(percent);
-      }),
-    []
-  );
 
   const finishOperation = useCallback(() => {
     operationInProgress.current = false;
@@ -231,9 +220,6 @@ export function useBankFileSession() {
       setConfirmation(null);
       const source = typeof target === 'string' ? target : 'wav';
       setOperation(source);
-      if (source === 'connect') {
-        setConnectProgress(0);
-      }
       setError('');
       setPatchNotice('');
       try {
@@ -440,6 +426,7 @@ export function useBankFileSession() {
       return null;
     }
     operationInProgress.current = true;
+    setOperation('prepare-patch');
     setError('');
     setPatchNotice('');
     try {
@@ -615,7 +602,6 @@ export function useBankFileSession() {
     dirty,
     disabled,
     operation,
-    connectProgress,
     error,
     saved,
     patchNotice,

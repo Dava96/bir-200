@@ -10,25 +10,25 @@ import {
   Alert,
   AppShell,
   Button,
-  Menu,
   Modal,
   Popover,
-  Progress,
   Tooltip,
   VisuallyHidden,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { BankFilePanel } from '../features/bank-file/BankFilePanel';
-import { DeviceWAVDialog } from '../features/bank-file/DeviceWAVDialog';
-import { useBankFileSession } from '../features/bank-file/useBankFileSession';
 import { DeviceSettingsPanel } from '../features/device-settings/DeviceSettingsPanel';
 import { DisplaySettings } from '../features/display/DisplaySettings';
+import { DeviceActions } from '../features/usb-device/DeviceActions';
+import { DeviceLoadProgress } from '../features/usb-device/DeviceLoadProgress';
+import { DeviceWAVDialog } from '../features/usb-device/DeviceWAVDialog';
+import { RestoreBackupDialog } from '../features/usb-device/RestoreBackupDialog';
+import { useWorkspaceSession } from './useWorkspaceSession';
 import styles from './desktopShell.module.css';
 
 const header = { height: { base: 92, xs: 68 } };
 const confirmationTransition = { duration: 0 };
 const confirmationCloseButton = { 'aria-label': 'Close discard confirmation' };
-const restoreCloseButton = { 'aria-label': 'Close backup restore' };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
@@ -41,6 +41,7 @@ const operationLabel = {
   export: 'Exporting a backup from the IR-200…',
   wav: 'Importing an impulse response to the IR-200…',
   'choose-wav': 'Choosing a WAV impulse response…',
+  'prepare-patch': 'Preparing patch…',
 };
 const destinations = [
   { id: 'patches', label: 'Patches', Icon: ListBulletsIcon },
@@ -69,7 +70,6 @@ export function DesktopShell() {
     dirty,
     disabled,
     operation,
-    connectProgress,
     error,
     saved,
     patchNotice,
@@ -89,9 +89,8 @@ export function DesktopShell() {
     cancelConfirmation,
     confirmDiscard,
     save,
-  } = useBankFileSession();
+  } = useWorkspaceSession();
   const connected = Boolean(bank?.connected);
-  const importing = confirmation === 'import';
   const confirmationAction = {
     file: 'Opening another backup',
     recovery: 'Opening the recovery copy',
@@ -196,38 +195,16 @@ export function DesktopShell() {
           >
             Open backup
           </Button>
-          {connected ? (
-            <Menu position="bottom-end" width={235}>
-              <Menu.Target>
-                <Button
-                  ref={deviceButton}
-                  data-device-toolbar
-                  variant="default"
-                  disabled={Boolean(operation)}
-                >
-                  Device
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                <Menu.Item onClick={handleExport}>Export backup (.alb)…</Menu.Item>
-                <Menu.Item onClick={handleImport}>Restore backup (.alb)…</Menu.Item>
-                <Menu.Item onClick={handleOpenWAV}>Import WAV impulse response…</Menu.Item>
-                <Menu.Divider />
-                <Menu.Item onClick={handleConnect}>Reload from IR-200</Menu.Item>
-                <Menu.Item onClick={handleDisconnect}>Disconnect</Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          ) : (
-            <Button
-              ref={deviceButton}
-              data-device-toolbar
-              variant="default"
-              disabled={Boolean(operation)}
-              onClick={handleConnect}
-            >
-              Connect via USB
-            </Button>
-          )}
+          <DeviceActions
+            connected={connected}
+            pending={operation !== null}
+            buttonRef={deviceButton}
+            onConnect={handleConnect}
+            onExport={handleExport}
+            onRestore={handleImport}
+            onWAV={handleOpenWAV}
+            onDisconnect={handleDisconnect}
+          />
           <Button
             ref={saveBackupButton}
             className={styles.sourceButton}
@@ -276,12 +253,7 @@ export function DesktopShell() {
                         : 'File saved'
                       : ''}
           </output>
-          {operation === 'connect' ? (
-            <div className={styles.deviceLoadProgress}>
-              <Progress size="sm" value={connectProgress} aria-label="Reading the IR-200" />
-              <span aria-hidden>{connectProgress}%</span>
-            </div>
-          ) : null}
+          {operation === 'connect' ? <DeviceLoadProgress /> : null}
           <output>{patchNotice}</output>
           <output>
             {deviceDirty
@@ -340,6 +312,7 @@ export function DesktopShell() {
                   size={36}
                   variant={screen === id ? 'light' : 'subtle'}
                   aria-label={label}
+                  disabled={operation === 'prepare-patch'}
                   aria-current={screen === id ? 'page' : undefined}
                   value={id}
                   onClick={selectScreen}
@@ -359,6 +332,7 @@ export function DesktopShell() {
               draft={deviceDraft}
               disabled={disabled}
               opening={operation === 'file'}
+              pending={operation !== null}
               openFile={handleOpenFile}
               patchEditor={patchEditor}
               onMemoryControlChange={editMemoryControl}
@@ -370,36 +344,33 @@ export function DesktopShell() {
         </div>
       </AppShell.Main>
       <Modal
-        opened={confirmation !== null}
+        opened={confirmation !== null && confirmation !== 'import'}
         onClose={cancelConfirmation}
-        title={importing ? 'Restore a backup to the IR-200?' : 'Discard unsaved changes?'}
-        closeButtonProps={importing ? restoreCloseButton : confirmationCloseButton}
+        title="Discard unsaved changes?"
+        closeButtonProps={confirmationCloseButton}
         transitionProps={confirmationTransition}
         centered
       >
-        {importing ? (
-          <p>
-            The selected backup replaces the pedal’s stored patches, device settings, and user IRs.
-            {dirty ? ' Restoring also discards your current edits.' : ''}
-          </p>
-        ) : confirmation ? (
+        {confirmation && confirmation !== 'import' ? (
           <p>
             {confirmationAction[confirmation]} will discard the edits to {bank?.name}.
           </p>
         ) : null}
         <div className={styles.confirmActions}>
           <Button variant="default" data-autofocus onClick={cancelConfirmation}>
-            {importing ? 'Cancel' : 'Keep editing'}
+            Keep editing
           </Button>
           <Button onClick={confirmDiscard}>
-            {importing
-              ? 'Choose backup…'
-              : confirmation === 'close'
-                ? 'Discard and close'
-                : 'Discard changes'}
+            {confirmation === 'close' ? 'Discard and close' : 'Discard changes'}
           </Button>
         </div>
       </Modal>
+      <RestoreBackupDialog
+        opened={confirmation === 'import'}
+        dirty={dirty}
+        onClose={cancelConfirmation}
+        onConfirm={confirmDiscard}
+      />
       {wavFile && bank?.userIRSlots ? (
         <DeviceWAVDialog
           file={wavFile}

@@ -1,7 +1,11 @@
 import type {
   PatchEdit,
+  PatchRow,
   PatchView,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+
+export type PatchAction = 'copy' | 'copy-with-user-irs' | 'paste' | 'duplicate' | 'delete';
+export type ListedPatch = PatchRow & { slot: number };
 
 type PatchSections = Omit<PatchEdit, 'memory' | 'replacement'>;
 export type PatchEditSection = keyof PatchSections;

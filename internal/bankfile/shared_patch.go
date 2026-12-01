@@ -171,7 +171,7 @@ func (s *Service) sharePatchLocked(edit PatchEdit, mode patchShareMode) (*Shared
 		}
 	}
 	file := *s.current.file
-	if s.current.device != nil && file.ImpulseResponseData == nil {
+	if s.current.device != nil && data.bundle == nil {
 		if err := s.current.readPatchIRs(ctx, &file, data.patch); err != nil {
 			return nil, err
 		}
@@ -200,7 +200,8 @@ func (s *session) readPatchIRs(ctx context.Context, file *backup.File, patch *ba
 	if err != nil {
 		return err
 	}
-	file.ImpulseResponseData = make([]ir.Slot, len(s.irMetadata))
+	metadata := s.editorIRMetadata()
+	file.ImpulseResponseData = make([]ir.Slot, len(metadata))
 	for _, slot := range active {
 		if slot == 0 || file.ImpulseResponseData[slot-1] != nil {
 			continue
@@ -209,7 +210,7 @@ func (s *session) readPatchIRs(ctx context.Context, file *backup.File, patch *ba
 		if err != nil {
 			return fmt.Errorf("read user IR slot %d: %w", slot, err)
 		}
-		if irMetadata(data) != s.irMetadata[slot-1] {
+		if irMetadata(data) != metadata[slot-1] {
 			return fmt.Errorf("user IR slot %d changed. Reload the IR-200 before continuing", slot)
 		}
 		file.ImpulseResponseData[slot-1] = data

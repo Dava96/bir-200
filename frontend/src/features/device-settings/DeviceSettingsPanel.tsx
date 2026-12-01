@@ -8,8 +8,7 @@ import type {
   Summary,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { EQEditor } from '../bank-file/signal-chain/SignalInspector';
-import type { useBankFileSession } from '../bank-file/useBankFileSession';
-import { ControlAssignments, controlTabs } from './ControlAssignments';
+import { ControlAssignments, controlTabs, type MemoryAssignmentEditor } from './ControlAssignments';
 import { MIDIProgramMap } from './MIDIProgramMap';
 import { selectOrder, SettingField } from './SettingField';
 import styles from './deviceSettings.module.css';
@@ -20,7 +19,8 @@ type Props = {
   draft: DeviceSettingsEdit;
   disabled: boolean;
   opening: boolean;
-  patchEditor: ReturnType<typeof useBankFileSession>['patchEditor'];
+  pending: boolean;
+  patchEditor: MemoryAssignmentEditor;
   onMemoryControlChange: (key: string, value: number) => void;
   onMIDIMapChange: (program: number, original: number, value: number) => void;
   openFile: () => void;
@@ -104,6 +104,7 @@ export function DeviceSettingsPanel({
   draft,
   disabled,
   opening,
+  pending,
   patchEditor,
   onMemoryControlChange,
   onMIDIMapChange,
@@ -256,6 +257,7 @@ export function DeviceSettingsPanel({
                     groupIds={activeControlTab.groups}
                     description={activeControlTab.description}
                     patchEditor={patchEditor}
+                    pending={pending}
                     disabled={disabled}
                     values={draft.values}
                     onSystemChange={onFieldChange}
@@ -280,12 +282,7 @@ export function DeviceSettingsPanel({
       ) : (
         <div className={styles.empty}>
           <p>Connect via USB or open a backup to edit device settings.</p>
-          <Button
-            variant="default"
-            onClick={openFile}
-            loading={opening}
-            disabled={patchEditor.pending}
-          >
+          <Button variant="default" onClick={openFile} loading={opening} disabled={pending}>
             Open .alb backup
           </Button>
         </div>

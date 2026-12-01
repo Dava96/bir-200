@@ -5,6 +5,7 @@ import { Alert, Button, Loader, Splitter, type SplitterProps } from '@mantine/co
 import { useElementSize, useLocalStorage } from '@mantine/hooks';
 import { Mode } from '../../../bindings/github.com/Dava96/bir-200-core/ambience/models';
 import type { PatchView } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import type { useWorkspaceSession } from '../../app/useWorkspaceSession';
 import { AmpEditor } from './amp/AmpEditor';
 import { CabEditor } from './cabinet/CabEditor';
 import { memoryLabel, PatchList } from './patch-list/PatchList';
@@ -12,7 +13,6 @@ import { PatchNameInput } from './patch-list/PatchNameInput';
 import { ResponseGraph } from './response/ResponseGraph';
 import { SignalChain, type SignalBlock } from './signal-chain/SignalChain';
 import { AmbienceEditor, EQEditor, LoopEditor, NoiseEditor } from './signal-chain/SignalInspector';
-import type { useBankFileSession } from './useBankFileSession';
 import styles from './bankFilePanel.module.css';
 
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
@@ -25,7 +25,7 @@ const dividerSize = 6;
 const resizeStep = '8px';
 const resizeShiftStep = '32px';
 
-type Editor = ReturnType<typeof useBankFileSession>['patchEditor'];
+type Editor = ReturnType<typeof useWorkspaceSession>['patchEditor'];
 type Props = {
   editor: Editor;
   openFile: () => void;
