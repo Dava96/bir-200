@@ -11,6 +11,8 @@ import { SoundSelect } from '../SoundSelect';
 import { ampDescriptions } from './ampDescriptions';
 import styles from './AmpEditor.module.css';
 
+const ampModelLabel = 'Amp model';
+
 const mainParameters = [
   { key: 'gain', label: 'Gain' },
   { key: 'level', label: 'Level' },
@@ -70,9 +72,10 @@ export function AmpEditor({
     <section className={styles.editSection} aria-labelledby="amplifier-title">
       <h3 id="amplifier-title">Amplifier</h3>
       <div className={`${styles.inlineControl} ${styles.ampModel}`}>
-        <label htmlFor="amp-model">Amp model</label>
+        <label htmlFor="amp-model">{ampModelLabel}</label>
         <SoundSelect
           id="amp-model"
+          aria-label={ampModelLabel}
           data={models}
           value={String(amp.model)}
           allowDeselect={false}

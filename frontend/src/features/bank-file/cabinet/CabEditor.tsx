@@ -13,6 +13,7 @@ import { cabinetDescription } from './cabinetDescriptions';
 import styles from './CabEditor.module.css';
 
 const emptyOptions: CabOption[] = [];
+const cabinetLabel = 'Cabinet / IR';
 
 type Props = {
   cab: CabSettings;
@@ -101,9 +102,10 @@ export function CabEditor({
         />
       </div>
       <div className={`${styles.inlineControl} ${styles.cabSelect}`}>
-        <label htmlFor="cab-selection">Cabinet / IR</label>
+        <label htmlFor="cab-selection">{cabinetLabel}</label>
         <SoundSelect
           id="cab-selection"
+          aria-label={cabinetLabel}
           value={String(settings.selection)}
           data={data}
           searchable

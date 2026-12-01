@@ -1,7 +1,9 @@
+import { useCallback, useState } from 'react';
 import {
   CheckIcon,
   isOptionsGroup,
   Select,
+  VisuallyHidden,
   type ComboboxItem,
   type ComboboxItemGroup,
   type OptionsFilter,
@@ -10,8 +12,9 @@ import {
 import styles from './SoundSelect.module.css';
 
 type SoundOption = ComboboxItem & { description?: string };
-type SoundSelectProps = Omit<SelectProps, 'data'> & {
+type SoundSelectProps = Omit<SelectProps, 'data' | 'nothingFoundMessage'> & {
   data: (SoundOption | { group: string; items: SoundOption[] })[];
+  nothingFoundMessage?: string;
 };
 const inputWrapperOrder: SelectProps['inputWrapperOrder'] = [
   'label',
@@ -55,22 +58,48 @@ const renderSoundOption: NonNullable<SelectProps['renderOption']> = ({ option, c
   );
 };
 
-export function SoundSelect({ data, value, description, searchable, ...props }: SoundSelectProps) {
+export function SoundSelect({
+  data,
+  value,
+  description,
+  searchable,
+  nothingFoundMessage,
+  ...props
+}: SoundSelectProps) {
+  const [search, setSearch] = useState<string | null>(null);
+  const clearSearch = useCallback(() => setSearch(null), []);
   const selected = data
     .flatMap((option) => (isOptionsGroup(option) ? option.items : [option]))
     .find((option) => option.value === value);
+  const noResults =
+    searchable &&
+    search &&
+    search !== selected?.label &&
+    filterSounds({ options: data, search, limit: Infinity }).length === 0;
+
   return (
-    <Select
-      {...props}
-      data={data}
-      value={value}
-      searchable={searchable}
-      description={selected?.description ?? description}
-      classNames={classNames}
-      inputWrapperOrder={inputWrapperOrder}
-      filter={searchable ? filterSounds : undefined}
-      renderOption={renderSoundOption}
-      maxDropdownHeight="min(250px, 35vh)"
-    />
+    <>
+      <Select
+        {...props}
+        data={data}
+        value={value}
+        searchable={searchable}
+        searchValue={searchable ? (search ?? selected?.label ?? '') : undefined}
+        onSearchChange={searchable ? setSearch : undefined}
+        onDropdownClose={searchable ? clearSearch : undefined}
+        nothingFoundMessage={nothingFoundMessage}
+        description={selected?.description ?? description}
+        classNames={classNames}
+        inputWrapperOrder={inputWrapperOrder}
+        filter={searchable ? filterSounds : undefined}
+        renderOption={renderSoundOption}
+        maxDropdownHeight="min(250px, 35vh)"
+      />
+      {searchable && (
+        <VisuallyHidden component="output">
+          {noResults ? nothingFoundMessage : undefined}
+        </VisuallyHidden>
+      )}
+    </>
   );
 }
