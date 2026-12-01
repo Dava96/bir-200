@@ -2,6 +2,10 @@
 
 Run these opt-in tests on Windows. Bombadil drives the native BIR-200 app through WebView2 and checks draft state, keyboard behavior, and file persistence. [Desktop build prerequisites](../../README.md#build-from-source)
 
+## Run the hosted workflow
+
+The Bombadil workflow runs the keyboard and mixed save campaigns against the native Windows app. It imports a Windows Subsystem for Linux version 1 distribution to run Bombadil on the same runner as WebView2. The job uses the public fixture from the pinned Core module. A failed run uploads any recorded traces. [Bombadil workflow](../../.github/workflows/bombadil.yml)
+
 ## Prepare the inputs
 
 - Run Docker Desktop in Linux container mode. Install Node.js 24, Go, Wails, and the frontend dependencies.

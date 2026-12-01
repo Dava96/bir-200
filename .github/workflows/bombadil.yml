@@ -1,0 +1,87 @@
+name: Bombadil desktop tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bombadil:
+    name: Bombadil native WebView2
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '1'
+      BIR200_BOMBADIL_WSL_DISTRO: bir200-ci
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Install build tools
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go env GOPATH | ForEach-Object { Join-Path $_ bin } >> $env:GITHUB_PATH
+          npm --prefix frontend ci
+
+      - name: Prepare WSL and Bombadil
+        env:
+          UBUNTU_VERSION: 24.04.5
+          ROOTFS_SHA256: e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86
+          BOMBADIL_VERSION: v0.8.0
+          BOMBADIL_SHA256: d9d1d2832cb23c874744a4f20526d2064ce8571c31f8ecd01ddf8e1c44da4814
+        run: |
+          function Download-Verified($url, $path, $sha256) {
+            curl.exe --fail --silent --show-error --location --retry 3 $url --output $path
+            if ($LASTEXITCODE -ne 0) { throw "Download failed for $url" }
+            if ((Get-FileHash -LiteralPath $path).Hash -ne $sha256) {
+              throw "Checksum mismatch for $path"
+            }
+          }
+
+          $rootfs = "ubuntu-base-${env:UBUNTU_VERSION}-base-amd64.tar.gz"
+          $archive = Join-Path $env:RUNNER_TEMP $rootfs
+          Download-Verified "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/$rootfs" $archive $env:ROOTFS_SHA256
+          wsl.exe --import $env:BIR200_BOMBADIL_WSL_DISTRO (Join-Path $env:RUNNER_TEMP 'bombadil-wsl') $archive --version 1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $binary = Join-Path $env:RUNNER_TEMP 'bombadil-x86_64-linux'
+          Download-Verified "https://github.com/antithesishq/bombadil/releases/download/$env:BOMBADIL_VERSION/bombadil-x86_64-linux" $binary $env:BOMBADIL_SHA256
+          $linuxBinary = wsl.exe --distribution $env:BIR200_BOMBADIL_WSL_DISTRO --exec wslpath -a $binary
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wsl.exe --distribution $env:BIR200_BOMBADIL_WSL_DISTRO --exec $linuxBinary --version
+
+      - name: Check keyboard focus and patch persistence
+        run: |
+          $coreDownload = go mod download -json github.com/Dava96/bir-200-core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $fixture = Join-Path ($coreDownload | ConvertFrom-Json).Dir 'internal/patchroundtrip/testdata/FRESH.alb'
+          $gitRoot = Split-Path (Split-Path (Get-Command git.exe).Source)
+          $ca = Join-Path $gitRoot 'mingw64/etc/ssl/certs/ca-bundle.crt'
+          $binary = Join-Path $env:RUNNER_TEMP 'bombadil-x86_64-linux'
+          node frontend/bombadil/run.mjs --keyboard $fixture $binary $ca
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node frontend/bombadil/run.mjs --mixed $fixture $binary $ca
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: bombadil-traces
+          path: ${{ runner.temp }}/bir200-device-bombadil-*/bombadil.trace
+          if-no-files-found: ignore
