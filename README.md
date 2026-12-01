@@ -2,6 +2,10 @@
 
 BIR-200 is an independent desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
 
+## Watch the demo
+
+Open an IR-200 backup, rename a patch, adjust amp gain, and edit the headphone volume. The video also shows how to save the edits and reopen the original recovery copy.
+
 ## Get the app
 
 Check GitHub Releases for the Windows x64 executable or the macOS app for Apple silicon or Intel. The macOS builds use an ad hoc signature and have no notarization. If a release has no app attached, follow the build instructions. [Releases](https://github.com/Dava96/bir-200/releases) · [Build from source](#build-from-source)
