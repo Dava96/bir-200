@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Events } from '@wailsio/runtime';
-import { BankfileCloseRequested } from '../../bindings/events';
+import {
+  BankfileCloseRequested,
+  BankfileDeviceLoadProgress,
+  BankfileDeviceRestoreStarted,
+} from '../../bindings/events';
 import {
   Service,
   type CabOption,
@@ -63,6 +67,8 @@ export function useWorkspaceSession() {
   const [deviceDraft, setDeviceDraft] = useState(emptyDeviceEdit);
   const [order, setOrder] = useState<number[] | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
+  const [deviceLoadPercent, setDeviceLoadPercent] = useState<number | null>(null);
+  const [restoreStartedAt, setRestoreStartedAt] = useState<number | null>(null);
   const [closePending, setClosePending] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [error, setError] = useState('');
@@ -229,6 +235,21 @@ export function useWorkspaceSession() {
       setOperation(source);
       setError('');
       setPatchNotice('');
+      setDeviceLoadPercent(null);
+      setRestoreStartedAt(null);
+      const stopLoadProgress =
+        source === 'connect' || source === 'import'
+          ? Events.On(BankfileDeviceLoadProgress, ({ data }) => {
+              if (data.Total > 0) {
+                const percent = Math.floor((data.Loaded * 100) / data.Total);
+                setDeviceLoadPercent((current) => Math.max(current ?? 0, percent));
+              }
+            })
+          : undefined;
+      const stopRestoreStarted =
+        source === 'import'
+          ? Events.On(BankfileDeviceRestoreStarted, () => setRestoreStartedAt(performance.now()))
+          : undefined;
       let allowQueuedClose = true;
       try {
         let opened: Summary | null = null;
@@ -269,6 +290,8 @@ export function useWorkspaceSession() {
         setError(errorMessage(cause));
         allowQueuedClose = source !== 'import';
       } finally {
+        stopLoadProgress?.();
+        stopRestoreStarted?.();
         finishOperation(allowQueuedClose);
       }
     },
@@ -611,6 +634,8 @@ export function useWorkspaceSession() {
     dirty,
     disabled,
     operation,
+    deviceLoadPercent,
+    restoreStartedAt,
     closePending,
     error,
     saved,

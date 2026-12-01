@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Events } from '@wailsio/runtime';
 import { Progress, VisuallyHidden } from '@mantine/core';
-import { BankfileDeviceLoadProgress, BankfileDeviceRestoreStarted } from '../../../bindings/events';
 import styles from './deviceLoadProgress.module.css';
 
 const pendingProgressClasses = { section: styles.deviceProgressPending };
@@ -26,61 +24,28 @@ function RestoreElapsed({ startedAt }: { startedAt: number }) {
 }
 
 export function DeviceLoadProgress({
-  restoring,
-  initialStatus,
+  percent,
+  restoreStartedAt,
 }: {
-  restoring: boolean;
-  initialStatus: string;
+  percent: number | null;
+  restoreStartedAt: number | null;
 }) {
-  const [progress, setProgress] = useState<number | null>(null);
-  const [restoreStartedAt, setRestoreStartedAt] = useState<number | null>(null);
-  useEffect(
-    () =>
-      Events.On(BankfileDeviceRestoreStarted, () => {
-        setRestoreStartedAt(performance.now());
-      }),
-    []
-  );
-  useEffect(
-    () =>
-      Events.On(BankfileDeviceLoadProgress, ({ data }) => {
-        if (data.Total > 0) {
-          const percent = Math.floor((data.Loaded * 100) / data.Total);
-          setProgress((current) => Math.max(current ?? 0, percent));
-        }
-      }),
-    []
-  );
-
-  const reading = !restoring || progress !== null;
-  const status =
-    restoreStartedAt === null
-      ? initialStatus
-      : reading
-        ? 'Backup restored. Reading the IR-200…'
-        : 'Writing and verifying the backup on the IR-200…';
-
   return (
     <>
-      <output aria-live="polite" aria-atomic="true">
-        {status}
-      </output>
-      {reading || restoreStartedAt !== null ? (
-        <div className={styles.deviceLoadProgress}>
-          <Progress
-            size="sm"
-            value={reading ? (progress ?? 0) : pendingProgressWidth}
-            aria-label={reading ? 'Reading the IR-200' : undefined}
-            aria-hidden={reading ? undefined : true}
-            classNames={reading ? undefined : pendingProgressClasses}
-          />
-          {reading ? (
-            <span aria-hidden>{progress ?? 0}%</span>
-          ) : (
-            <VisuallyHidden component="progress" aria-label="Writing and verifying the backup" />
-          )}
-        </div>
-      ) : null}
+      <div className={styles.deviceLoadProgress}>
+        <Progress
+          size="sm"
+          value={percent ?? pendingProgressWidth}
+          aria-label={percent !== null ? 'Reading the IR-200' : undefined}
+          aria-hidden={percent === null ? true : undefined}
+          classNames={percent === null ? pendingProgressClasses : undefined}
+        />
+        {percent !== null ? (
+          <span aria-hidden>{percent}%</span>
+        ) : (
+          <VisuallyHidden component="progress" aria-label="Writing and verifying the backup" />
+        )}
+      </div>
       {restoreStartedAt !== null ? <RestoreElapsed startedAt={restoreStartedAt} /> : null}
     </>
   );
