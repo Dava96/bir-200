@@ -3,7 +3,7 @@ module github.com/Dava96/bir-200
 go 1.27.4
 
 require (
-	github.com/Dava96/bir-200-core v0.0.0-20261201081938-038700f50e6c
+	github.com/Dava96/bir-200-core v0.0.0-20261201085041-e79ac5c77a63
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/wailsapp/wails/v3 v3.0.0
 )

@@ -2,6 +2,7 @@ package bankfile
 
 import (
 	"bytes"
+	"encoding/json"
 	"maps"
 	"os"
 	"slices"
@@ -49,6 +50,21 @@ func TestSharedPatchReplacesExistingMemoryWithDraftAndPreservedBlocks(t *testing
 	result, err := editor.Save([]PatchEdit{{Memory: destination, Replacement: "bad clipboard"}}, nil, DeviceSettingsEdit{})
 	if err != nil || result.Failure == "" || !bytes.Equal(readTestFile(t, s.path), original) {
 		t.Fatalf("invalid replacement changed the file: %+v, %v", result, err)
+	}
+
+	invalid := maps.Clone(record)
+	invalid[bank.InputKey] = []string{"FF"}
+	data, err := json.Marshal(invalid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalidText := header + "\n" + string(data)
+	if patch, err := editor.ReadSharedPatch(invalidText); patch != nil || err == nil || !strings.Contains(err.Error(), bank.InputKey) {
+		t.Fatalf("invalid clipboard preview: %v, %v", patch, err)
+	}
+	result, err = editor.Save([]PatchEdit{{Memory: destination, Replacement: invalidText}}, nil, DeviceSettingsEdit{})
+	if err != nil || !strings.Contains(result.Failure, bank.InputKey) || !bytes.Equal(readTestFile(t, s.path), original) {
+		t.Fatalf("out-of-range replacement changed the file: %+v, %v", result, err)
 	}
 
 	result, err = editor.Save([]PatchEdit{{Memory: destination, Replacement: shared.Text}}, nil, DeviceSettingsEdit{})

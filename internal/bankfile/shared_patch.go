@@ -58,7 +58,7 @@ func decodeSharedPatch(text string) (*bank.Patch, error) {
 	if err := jsonv2.Unmarshal([]byte(data), &record); err != nil {
 		return nil, fmt.Errorf("invalid shared patch data")
 	}
-	patch, err := bank.DecodePatch(record)
+	patch, err := bank.DecodeValidatedPatch(record)
 	if err != nil {
 		return nil, fmt.Errorf("invalid shared patch: %w", err)
 	}
@@ -74,6 +74,9 @@ func (s *Service) SharePatch(edit PatchEdit) (*SharedPatch, error) {
 	patch, err := edit.patch(s.current.file)
 	if err != nil {
 		return nil, err
+	}
+	if err := patch.Validate(); err != nil {
+		return nil, fmt.Errorf("cannot share patch: %w", err)
 	}
 	return newSharedPatch(patch)
 }
