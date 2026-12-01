@@ -1,6 +1,6 @@
 # Desktop property tests
 
-Run this opt-in campaign on Windows with Docker Desktop in Linux container mode, Node 24, Go, Wails, and the frontend dependencies installed. Supply a full IR-200 ALB backup with the settings covered by the sweep, the Bombadil 0.8.0 Linux x86-64 executable, and a PEM CA bundle that can verify the package registry used by Bombadil. Git for Windows includes a CA bundle at `mingw64/etc/ssl/certs/ca-bundle.crt` under its installation directory.
+Run this opt-in campaign on Windows with Docker Desktop in Linux container mode, Node 24, Go, Wails, and the frontend dependencies installed. Supply a full IR-200 ALB backup with two readable memories and the settings covered by the sweep, the Bombadil 0.8.0 Linux x86-64 executable, and a PEM CA bundle that can verify the package registry used by Bombadil. Git for Windows includes a CA bundle at `mingw64/etc/ssl/certs/ca-bundle.crt` under its installation directory.
 
 ```powershell
 node frontend/bombadil/run.mjs <ALB> <Linux Bombadil executable> <CA bundle>
@@ -9,11 +9,37 @@ node frontend/bombadil/run.mjs <ALB> <Linux Bombadil executable> <CA bundle>
 The launcher builds the native Windows test app and opens an isolated copy of the backup using its test picker. The specification has two phases.
 
 - [Device Settings](specs/screens/device-settings.ts) coordinates coverage of the nine original tabs, every select option and switch, and valid and invalid numeric values. [Input](specs/screens/input.ts) covers profile selection and all ten levels, [Output Select](specs/screens/output-select.ts) covers A/B linking, and [Global EQ](specs/screens/global-eq.ts) covers both modes on both channels.
-- [Workspace](specs/screens/workspace.ts) generates one action at a time from the current screen, tab, and draft. Headphone Volume and LCD Contrast edits accumulate across two tabs. Bombadil's native click actions navigate between Device Settings and Patches. Between actions, a property checks the visible setting against the draft, along with unsaved status and whether Save is enabled. Coverage properties require the campaign to carry a draft with both edits into Patches and to discard a draft through the desktop confirmation.
+- [Workspace](specs/screens/workspace.ts) generates one action at a time from the current screen, selection, and draft. It can rename either of two memories, switch between them, and leave numeric, switch, and select edits pending across Phones, Expression Pedal Hold, and Other. After each action it checks the visible settings or patch names and dirty indicators, along with the shared unsaved status and Save availability. Coverage properties require switching memories with both a patch and a setting edited, keeping a mixed draft through the confirmation, and discarding a mixed draft back to the original values.
 
 [The specification entry point](specs/index.ts) exports the generators and properties. [Shared controls](specs/support.ts) provide DOM actions for inputs such as numeric fields. The launcher copies the whole specification directory so relative imports resolve inside the container.
 
 The launcher verifies that the backup copy is byte-for-byte unchanged. It prints the directory containing the copy and `bombadil.trace`. Pass the trace path as a fourth argument to replay the same campaign on a new copy. Use a trace from the same specification revision. The [native round trip](../../README.md#deterministic-alb-round-trips) exercises save, reopen, and file verification.
+
+## Generated Device Settings workflows
+
+```powershell
+node frontend/bombadil/run.mjs --settings eq <ALB> <Linux Bombadil executable> <CA bundle>
+```
+
+Choose a profile based on the settings you want to combine.
+
+| Profile | Device Settings tabs |
+| --- | --- |
+| `io` | Input, Output Select, Phones, USB |
+| `eq` | Global EQ |
+| `system` | Memory Extent, Expression Pedal Hold, Other, Modules |
+| `assignments` | Down and Up Footswitches, External Footswitches, Expression Pedal |
+| `midi` | MIDI Settings, MIDI Program Change Map |
+
+Each run discovers the editable settings on the current tab. Selecting an input profile, EQ channel or type, assignment scope or memory, or MIDI program exposes more controls for Bombadil to choose. The run checks each previously observed field against its expected value after navigation or another edit. It must make an edit on every tab in the profile and revisit at least one draft after navigating away. Individual runs sample values and contexts. Use the focused sweeps for boundary and invalid-input coverage and the round trips for file persistence.
+
+Use a full backup with readable settings for the selected profile. The assignments profile needs two readable memories. The launcher verifies the disposable ALB stays byte-for-byte unchanged. To replay a trace, supply the same profile and append the path to the trace.
+
+## Adding a control or workflow
+
+- Put control-specific validation in the closest sweep or regression spec. Exercise boundaries, rejected input, and keyboard behavior where they apply.
+- Generated settings workflows pick up supported controls from the active tab. Register new tabs in [settings profiles](settings-profiles.json) and update [field discovery and context](specs/settings/fields.ts) when a setting introduces a new control type, range, or dependency. Add controls to [the mixed workspace](specs/screens/workspace-settings.ts) when they matter to a cross-screen flow.
+- Track the expected effect independently from the displayed value. Check it after navigation or another edit, and add a coverage property when a particular combination must occur. Keep save/reopen and whole-file verification in the mixed and deterministic round-trip tests.
 
 ## Footswitch, expression pedal, and MIDI properties
 

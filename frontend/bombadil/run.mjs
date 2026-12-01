@@ -1,16 +1,26 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, cpSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import settingsProfiles from './settings-profiles.json' with { type: 'json' };
 
 const args = process.argv.slice(2);
-const campaign = ['--mixed', '--keyboard', '--controls'].includes(args[0]) ? args.shift() : null;
+const campaign = ['--mixed', '--keyboard', '--controls', '--settings'].includes(args[0])
+  ? args.shift()
+  : null;
+const profile = campaign === '--settings' ? args.shift() : null;
+if (campaign === '--settings') {
+  assert(
+    Object.hasOwn(settingsProfiles, profile),
+    `Settings profile must be one of: ${Object.keys(settingsProfiles).join(', ')}`
+  );
+}
 const mixed = campaign === '--mixed';
 const [source, bombadil, certificates, replay] = args;
 const specification =
@@ -18,11 +28,12 @@ const specification =
     '--mixed': 'mixed.ts',
     '--keyboard': 'keyboard.ts',
     '--controls': 'controls.ts',
+    '--settings': 'settings/index.ts',
   }[campaign] ?? 'index.ts';
 assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
 assert(
   source && bombadil && certificates,
-  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls | --settings <profile>] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
 );
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -39,6 +50,15 @@ copyFileSync(resolve(bombadil), join(directory, 'bombadil'));
 copyFileSync(resolve(certificates), join(directory, 'ca-bundle.crt'));
 copyFileSync(join(suite, 'relay.mjs'), join(directory, 'relay.mjs'));
 cpSync(join(suite, 'specs'), join(directory, 'specs'), { recursive: true });
+if (profile) {
+  writeFileSync(
+    join(directory, 'specs', 'settings', 'profile.json'),
+    JSON.stringify({
+      tabs: settingsProfiles[profile],
+      registeredTabs: Object.values(settingsProfiles).flat(),
+    })
+  );
+}
 if (replay) {
   copyFileSync(resolve(replay), join(directory, 'replay.trace'));
 }
@@ -166,7 +186,7 @@ try {
       '--instrument-javascript=',
       ...(replay
         ? ['--reproduce', '/work/replay.trace']
-        : ['--time-limit', campaign ? '35s' : '90s', '--exit-on-violation']),
+        : ['--time-limit', profile ? '60s' : campaign ? '35s' : '90s', '--exit-on-violation']),
       '--output-path',
       '/work/bombadil.trace',
       url,
