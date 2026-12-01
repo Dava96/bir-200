@@ -57,19 +57,23 @@ assert(
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const suite = fileURLToPath(new URL('.', import.meta.url));
-const directory = mkdtempSync(join(tmpdir(), 'bir200-device-bombadil-'));
+const wslDistro = process.env.BIR200_BOMBADIL_WSL_DISTRO;
+const artifactRoot = process.env.RUNNER_TEMP || tmpdir();
+const directory = mkdtempSync(join(artifactRoot, 'bir200-device-bombadil-'));
 const fixture = join(directory, 'settings.alb');
 const executable = join(directory, 'desktop.exe');
 const usbTrace = join(directory, 'usb-reads.log');
 const usbExport = join(directory, 'usb-export.alb');
 let baseline = readFileSync(resolve(source));
-copyFileSync(resolve(source), fixture);
+writeFileSync(fixture, baseline);
 if (mixed) {
   copyFileSync(fixture, join(directory, 'baseline.alb'));
 }
 copyFileSync(resolve(bombadil), join(directory, 'bombadil'));
 copyFileSync(resolve(certificates), join(directory, 'ca-bundle.crt'));
-copyFileSync(join(suite, 'relay.mjs'), join(directory, 'relay.mjs'));
+if (!wslDistro) {
+  copyFileSync(join(suite, 'relay.mjs'), join(directory, 'relay.mjs'));
+}
 cpSync(join(suite, 'specs'), join(directory, 'specs'), { recursive: true });
 if (profile) {
   writeFileSync(
@@ -189,11 +193,46 @@ async function isolateClipboard() {
 
 let container;
 let control;
-try {
-  const url = await waitForApp();
-  if (prepareIRFixture) {
-    await isolateClipboard();
-  }
+function campaignArgs(work, debuggerURL, url) {
+  return [
+    'browser',
+    'test-external',
+    '--remote-debugger',
+    debuggerURL,
+    '--chrome-grant-permissions=',
+    '--instrument-javascript=',
+    ...(replay
+      ? ['--reproduce', `${work}/replay.trace`]
+      : [
+          '--time-limit',
+          profile || campaign === '--patch-menu' ? '60s' : campaign ? '35s' : '90s',
+          '--exit-on-violation',
+        ]),
+    '--output-path',
+    `${work}/bombadil.trace`,
+    url,
+    `${work}/specs/${specification}`,
+  ];
+}
+
+function startWSLTester(url) {
+  const wsl = ['--distribution', wslDistro, '--exec'];
+  const work = run('wsl.exe', [...wsl, 'wslpath', '-a', directory], true);
+  return spawn(
+    'wsl.exe',
+    [
+      ...wsl,
+      'env',
+      `SSL_CERT_FILE=${work}/ca-bundle.crt`,
+      'RUST_LOG=info',
+      `${work}/bombadil`,
+      ...campaignArgs(work, `http://127.0.0.1:${port}`, url),
+    ],
+    { stdio: 'inherit' }
+  );
+}
+
+async function startDockerTester(url) {
   container = run(
     'docker',
     [
@@ -230,7 +269,7 @@ try {
     });
   });
   await delay(250);
-  const tester = spawn(
+  return spawn(
     'docker',
     [
       'exec',
@@ -240,26 +279,18 @@ try {
       'RUST_LOG=info',
       container,
       '/work/bombadil',
-      'browser',
-      'test-external',
-      '--remote-debugger',
-      'http://127.0.0.1:9491',
-      '--chrome-grant-permissions=',
-      '--instrument-javascript=',
-      ...(replay
-        ? ['--reproduce', '/work/replay.trace']
-        : [
-            '--time-limit',
-            profile || campaign === '--patch-menu' ? '60s' : campaign ? '35s' : '90s',
-            '--exit-on-violation',
-          ]),
-      '--output-path',
-      '/work/bombadil.trace',
-      url,
-      `/work/specs/${specification}`,
+      ...campaignArgs('/work', 'http://127.0.0.1:9491', url),
     ],
     { stdio: 'inherit' }
   );
+}
+
+try {
+  const url = await waitForApp();
+  if (prepareIRFixture) {
+    await isolateClipboard();
+  }
+  const tester = wslDistro ? startWSLTester(url) : await startDockerTester(url);
   const [status] = await once(tester, 'exit');
   assert.equal(status, 0, 'Bombadil exit status');
   if (mixed) {

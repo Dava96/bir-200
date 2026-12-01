@@ -1,10 +1,10 @@
 # BIR-200
 
-BIR-200 is an independent Windows desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
+BIR-200 is an independent desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
 
 ## Get the app
 
-Check GitHub Releases for a Windows x64 executable. If a release has no executable attached, follow the build instructions. [Releases](https://github.com/Dava96/bir-200/releases) · [Build from source](#build-from-source)
+Check GitHub Releases for the Windows x64 executable or the macOS app for Apple silicon or Intel. The macOS builds use an ad hoc signature and have no notarization. If a release has no app attached, follow the build instructions. [Releases](https://github.com/Dava96/bir-200/releases) · [Build from source](#build-from-source)
 
 ## Edit a backup
 
@@ -34,7 +34,7 @@ After a write to the selected memory, BIR-200 can recall that memory to refresh 
 
 Install Go 1.27.4 or later, Node.js 24 with npm, and the native requirements for Wails v3. On Windows, add the Go binary directory and a MinGW-w64 C and C++ toolchain to `PATH`. The USB MIDI driver needs `cgo`. [Wails prerequisites](https://v3.wails.io/getting-started/installation/)
 
-From the repository root, run the following commands in PowerShell.
+From the repository root, run the following commands. The first line uses PowerShell syntax. On macOS, use `export CGO_ENABLED=1` instead.
 
 ```powershell
 $env:CGO_ENABLED = '1'
@@ -44,7 +44,7 @@ npm --prefix frontend ci
 wails3 dev
 ```
 
-Use `wails3 build` to bundle the frontend and build the executable in `bin/`. The app uses the public version of Core pinned in `go.mod`. Go downloads and verifies it using `go.sum`. [Module dependencies](go.mod)
+Use `wails3 build` to bundle the frontend and build the executable in `bin/`. On macOS, install the Xcode command line tools for the native build. The app uses the public version of Core pinned in `go.mod`. Go downloads and verifies it using `go.sum`. [Module dependencies](go.mod)
 
 ## Contribute
 
@@ -77,6 +77,6 @@ Run hardware tests locally on Windows with WebView2, the BOSS MIDI driver, and `
 
 ## CI and releases
 
-GitHub Actions runs documentation, frontend, Go, and dependency checks on pull requests and pushes to `main`. The ALB workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. To run the ALB workflow on demand, choose a profile and optionally specify a different Core revision in **Actions**. [GitHub Actions](https://github.com/Dava96/bir-200/actions)
+GitHub Actions builds Windows x64 and macOS apps for Apple silicon and Intel on pull requests and pushes to `main`. Open a successful build run to download its artifact. Checks also cover documentation, frontend code, Go, dependencies, and two native WebView2 campaigns with Bombadil. The ALB workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. To run the ALB workflow on demand, choose a profile and optionally specify a different Core revision in **Actions**. [GitHub Actions](https://github.com/Dava96/bir-200/actions)
 
-Executable builds and uploads use the `BIR200_BUILD_ENABLED` repository variable. When it is `true`, pushing a version tag such as `v0.1.0` publishes the unsigned Windows x64 executable and generated release notes after the build and ALB checks pass.
+GitHub release publication requires `BIR200_BUILD_ENABLED` to be `true`. Pushing a version tag such as `v0.1.0` publishes the Windows executable, both macOS app archives, and generated release notes after the builds and checks pass.
