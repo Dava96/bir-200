@@ -69,12 +69,15 @@ export function useWorkspaceSession() {
   const [exportPath, setExportPath] = useState('');
   const [wavFile, setWAVFile] = useState<WAVFile | null>(null);
   const [patchNotice, setPatchNotice] = useState('');
+  const [liveNotice, setLiveNotice] = useState('');
   const [recoveryPath, setRecoveryPath] = useState('');
   const generation = useRef(0);
   const loadingPatches = useRef(new Set<number>());
   const currentDrafts = useRef<PatchDrafts>({});
   const currentDeviceDraft = useRef(emptyDeviceEdit);
   const currentOrder = useRef<number[] | null>(null);
+  const pendingPreviews = useRef(new Map<number, PatchEdit>());
+  const previewInProgress = useRef<Promise<void> | null>(null);
   const operationInProgress = useRef(false);
   const closeAfterOperation = useRef(false);
   const closing = useRef(false);
@@ -101,12 +104,48 @@ export function useWorkspaceSession() {
   const dirty = order !== null || Object.keys(drafts).length > 0 || deviceDirty;
   const disabled = Boolean(operation || bank?.readOnly);
 
+  const queuePreview = useCallback((edit: PatchEdit) => {
+    pendingPreviews.current.set(edit.memory, edit);
+    if (previewInProgress.current) {
+      return;
+    }
+    const preview = async () => {
+      let next = pendingPreviews.current.values().next().value;
+      while (next) {
+        pendingPreviews.current.delete(next.memory);
+        try {
+          const message = await Service.PreviewPatch(next);
+          if (!pendingPreviews.current.has(next.memory)) {
+            const slot = String(next.memory).padStart(3, '0');
+            setLiveNotice(
+              message ||
+                (currentDrafts.current[next.memory]
+                  ? `Live preview on memory ${slot} · unwritten`
+                  : '')
+            );
+          }
+        } catch (cause) {
+          if (!pendingPreviews.current.has(next.memory)) {
+            setLiveNotice(`Live preview failed. ${errorMessage(cause)}`);
+          }
+        }
+        next = pendingPreviews.current.values().next().value;
+      }
+      previewInProgress.current = null;
+    };
+    previewInProgress.current = preview();
+  }, []);
+
   const closeApp = useCallback(() => {
     if (closing.current) {
       return;
     }
     closing.current = true;
-    void Service.ConfirmClose().catch((cause: unknown) => {
+    pendingPreviews.current.clear();
+    void (async () => {
+      await previewInProgress.current;
+      await Service.ConfirmClose();
+    })().catch((cause: unknown) => {
       closing.current = false;
       setError(errorMessage(cause));
     });
@@ -223,6 +262,7 @@ export function useWorkspaceSession() {
       setError('');
       setPatchNotice('');
       try {
+        await previewInProgress.current;
         let opened: Summary | null = null;
         if (target === 'disconnect') {
           await Service.DisconnectDevice();
@@ -237,6 +277,7 @@ export function useWorkspaceSession() {
         }
         generation.current++;
         loadingPatches.current = new Set();
+        setLiveNotice('');
         setBank(opened);
         setBackupRevision((revision) => revision + 1);
         updateDrafts({});
@@ -352,9 +393,13 @@ export function useWorkspaceSession() {
         return;
       }
       setSaved(false);
-      updateDrafts(updatePatchDraft(currentDrafts.current, memory, original, section, value));
+      const next = updatePatchDraft(currentDrafts.current, memory, original, section, value);
+      updateDrafts(next);
+      if (bank?.connected) {
+        queuePreview(next[memory] ?? patchEdit(memory));
+      }
     },
-    [memory, original, disabled, updateDrafts]
+    [bank?.connected, memory, original, disabled, queuePreview, updateDrafts]
   );
   const editMemoryControl = useCallback(
     (key: string, value: number) => {
@@ -468,10 +513,14 @@ export function useWorkspaceSession() {
     if (!view || disabled || operationInProgress.current || closing.current) {
       return;
     }
+    const replacement = { ...patchEdit(memory), replacement: shared.text };
     updateDrafts({
       ...currentDrafts.current,
-      [memory]: { ...patchEdit(memory), replacement: shared.text },
+      [memory]: replacement,
     });
+    if (bank?.connected) {
+      queuePreview(replacement);
+    }
     setReplacementDetails((current) => ({ ...current, [memory]: { view, irs: shared.irs ?? [] } }));
     setError('');
     setSaved(false);
@@ -497,6 +546,7 @@ export function useWorkspaceSession() {
     setExportPath('');
     setPatchNotice('');
     try {
+      await previewInProgress.current;
       const result = await Service.Save(edits, reordered ?? [], device);
       setRecoveryPath(result.recoveryPath);
       if (result.failure) {
@@ -531,6 +581,7 @@ export function useWorkspaceSession() {
       updateDeviceDraft(emptyDeviceEdit);
       updateOrder(null);
       setSaved(true);
+      setLiveNotice('');
       setPatchNotice(result.warning);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -605,6 +656,7 @@ export function useWorkspaceSession() {
     error,
     saved,
     patchNotice,
+    liveNotice,
     recoveryPath,
     confirmation,
     openFile,

@@ -73,6 +73,7 @@ export function DesktopShell() {
     error,
     saved,
     patchNotice,
+    liveNotice,
     recoveryPath,
     confirmation,
     openFile,
@@ -259,6 +260,7 @@ export function DesktopShell() {
           <output aria-live="polite" aria-atomic="true">
             {patchNotice}
           </output>
+          <output>{liveNotice}</output>
           <output>
             {deviceDirty
               ? 'Unsaved device settings'

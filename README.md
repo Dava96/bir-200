@@ -55,7 +55,7 @@ The first save creates a byte-for-byte recovery copy beside the original file. L
 2. Select **Connect via USB**. Wait for the progress bar to finish reading stored patches, settings, and user IR slot details.
 3. Edit patches or settings, then select **Write to IR-200** to apply pending changes. You can copy, paste, duplicate, and reorder patches in a connected session.
 
-After a write to the selected memory, BIR-200 can recall that memory to refresh the pedal display. The recall depends on the MIDI receive settings and program map. BIR-200 preserves unsaved front-panel edits and reports when it skips the recall.
+To hear edits as you make them, select the same memory in BIR-200 and on the pedal. Patch controls update the pedal's temporary edit buffer. **Write to IR-200** saves pending changes to memory. Edits to other memories, replacement patches, and device settings are staged until you write them. Unsaved front-panel edits pause live preview.
 
 | If you want to | Use the **Device** menu |
 | --- | --- |
