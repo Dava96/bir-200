@@ -43,15 +43,16 @@ type PatchView struct {
 }
 
 type PatchEdit struct {
-	Controls map[string]int    `json:"controls"`
-	Memory   int               `json:"memory"`
-	Name     *string           `json:"name"`
-	Amp      *AmpSettings      `json:"amp"`
-	Cab      *CabSettings      `json:"cab"`
-	Noise    *NoiseSettings    `json:"noise"`
-	Loop     *LoopSettings     `json:"loop"`
-	EQ       *EQSettings       `json:"eq"`
-	Ambience *AmbienceSettings `json:"ambience"`
+	Controls    map[string]int    `json:"controls"`
+	Memory      int               `json:"memory"`
+	Name        *string           `json:"name"`
+	Amp         *AmpSettings      `json:"amp"`
+	Cab         *CabSettings      `json:"cab"`
+	Noise       *NoiseSettings    `json:"noise"`
+	Loop        *LoopSettings     `json:"loop"`
+	EQ          *EQSettings       `json:"eq"`
+	Ambience    *AmbienceSettings `json:"ambience"`
+	Replacement string            `json:"replacement,omitempty"`
 }
 
 func readPatch(patch *bank.Patch) *PatchView {
@@ -87,10 +88,33 @@ func readPatch(patch *bank.Patch) *PatchView {
 }
 
 func (edit PatchEdit) apply(file *backup.File) error {
-	patch, err := file.Patch(edit.Memory)
+	data, err := edit.patch(file)
 	if err != nil {
 		return err
 	}
+	if data.bundle != nil {
+		if err := file.ApplyPatchBundleIRs(data.bundle); err != nil {
+			return err
+		}
+	}
+	return file.SetPatch(edit.Memory, data.patch)
+}
+
+func (edit PatchEdit) patch(file *backup.File) (sharedPatchData, error) {
+	var data sharedPatchData
+	var err error
+	if edit.Replacement == "" {
+		data.patch, err = file.Patch(edit.Memory)
+	} else {
+		data, err = decodeSharedPatch(edit.Replacement)
+	}
+	if err != nil {
+		return sharedPatchData{}, err
+	}
+	return data, edit.applySettings(data.patch)
+}
+
+func (edit PatchEdit) applySettings(patch *bank.Patch) error {
 	if edit.Name != nil {
 		if err := patch.SetName(*edit.Name); err != nil {
 			return fmt.Errorf("patch name: %w", err)
@@ -131,5 +155,5 @@ func (edit PatchEdit) apply(file *backup.File) error {
 			return fmt.Errorf("memory controls: %w", err)
 		}
 	}
-	return file.SetPatch(edit.Memory, patch)
+	return nil
 }

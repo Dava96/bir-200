@@ -56,6 +56,7 @@ export function DesktopShell() {
     operation,
     error,
     saved,
+    patchNotice,
     recoveryPath,
     confirmation,
     openFile,
@@ -163,6 +164,7 @@ export function DesktopShell() {
           <output>
             {bank?.readOnly ? 'Recovery copy · read-only' : saved ? 'File saved' : ''}
           </output>
+          <output>{patchNotice}</output>
           <output>
             {deviceDirty
               ? 'Unsaved device settings'

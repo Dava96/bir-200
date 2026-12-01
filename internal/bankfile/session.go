@@ -30,6 +30,7 @@ type SaveResult struct {
 	RecoveryPath   string         `json:"recoveryPath"`
 	Failure        string         `json:"failure"`
 	Patches        []PatchRow     `json:"patches"`
+	CabOptions     []CabOption    `json:"cabOptions"`
 }
 
 func (s *session) patchRows() []PatchRow {

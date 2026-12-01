@@ -70,3 +70,22 @@ node frontend/bombadil/run.mjs --keyboard <ALB> <Linux Bombadil executable> <CA 
 The [keyboard specification](specs/keyboard.ts) drives WebView2 with Bombadil's `TypeText` and `PressKey` actions. On Headphone Volume, it checks that Enter commits the value, Escape restores the last committed draft, and Tab moves focus to Headphone Surround and commits on blur. It also checks the discard dialog's initial focus, Tab containment, and whether focus returns to **Open backup** after **Keep editing**, **Escape**, and **Discard changes**.
 
 This campaign delays the test picker so **Open backup** stays disabled long enough to exercise focus restoration after reopening. It leaves the disposable ALB unchanged. Pass a keyboard trace after the three input paths to replay it.
+
+## Patch menu and confirmations
+
+```powershell
+node frontend/bombadil/run.mjs --patch-menu <ALB> <Linux Bombadil executable> <CA bundle>
+```
+
+The [patch menu specification](specs/patch-menu.ts) varies which memory it opens
+and the order in which it cancels and confirms Duplicate, Paste, and Delete.
+It checks menu names and states, keyboard navigation, focus inside each modal
+and after dismissal, the patch count, and which memory gets a draft. Copy and
+Paste use an isolated clipboard so the Windows clipboard stays available to
+the user. The launcher configures a user IR in its disposable fixture. The
+campaign checks that Copy Patch with User IRs appears for an active cabinet
+selection, stays hidden for a linked cabinet's inactive channel, and can
+be cancelled or confirmed before pasting into a bank with a matching IR.
+The campaign discards every staged change, and the launcher checks
+that the disposable ALB stays byte-for-byte unchanged. Append a trace path
+after the three inputs to replay the same sequence.

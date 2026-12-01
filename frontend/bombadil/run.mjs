@@ -8,10 +8,13 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
 import settingsProfiles from './settings-profiles.json' with { type: 'json' };
 
 const args = process.argv.slice(2);
-const campaign = ['--mixed', '--keyboard', '--controls', '--settings'].includes(args[0])
+const campaign = ['--mixed', '--keyboard', '--controls', '--patch-menu', '--settings'].includes(
+  args[0]
+)
   ? args.shift()
   : null;
 const profile = campaign === '--settings' ? args.shift() : null;
@@ -28,12 +31,13 @@ const specification =
     '--mixed': 'mixed.ts',
     '--keyboard': 'keyboard.ts',
     '--controls': 'controls.ts',
+    '--patch-menu': 'patch-menu.ts',
     '--settings': 'settings/index.ts',
   }[campaign] ?? 'index.ts';
 assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
 assert(
   source && bombadil && certificates,
-  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls | --settings <profile>] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls | --patch-menu | --settings <profile>] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
 );
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -41,7 +45,7 @@ const suite = fileURLToPath(new URL('.', import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), 'bir200-device-bombadil-'));
 const fixture = join(directory, 'settings.alb');
 const executable = join(directory, 'desktop.exe');
-const baseline = readFileSync(resolve(source));
+let baseline = readFileSync(resolve(source));
 copyFileSync(resolve(source), fixture);
 if (mixed) {
   copyFileSync(fixture, join(directory, 'baseline.alb'));
@@ -80,6 +84,15 @@ function run(command, args, capture = false, env = process.env) {
 
 run('wails3', ['task', 'frontend:build']);
 run('go', ['test', '-c', '-o', executable, '.']);
+
+if (campaign === '--patch-menu') {
+  run(executable, ['-test.run=^TestPrepareBombadilPatchMenu$'], false, {
+    ...process.env,
+    BIR200_TEST_ALB: '',
+    BIR200_BOMBADIL_PATCH_MENU_ALB: fixture,
+  });
+  baseline = readFileSync(fixture);
+}
 
 function checkMixedALB(prepare) {
   run(executable, ['-test.run=^TestBombadilMixedALB$', '-test.v'], false, {
@@ -128,10 +141,32 @@ async function waitForApp() {
   throw new Error('Wails did not expose the WebView2 test page');
 }
 
+let clipboardBrowser;
+async function isolateClipboard() {
+  clipboardBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
+  const [page] = clipboardBrowser.contexts()[0].pages();
+  let text = '';
+  await page.route('**/wails/runtime', async (route) => {
+    const request = route.request();
+    const call = request.method() === 'POST' ? request.postDataJSON() : null;
+    if (call?.object !== 1) {
+      await route.fallback();
+    } else if (call.method === 0) {
+      text = call.args.text;
+      await route.fulfill({ body: '' });
+    } else {
+      await route.fulfill({ body: text });
+    }
+  });
+}
+
 let container;
 let control;
 try {
   const url = await waitForApp();
+  if (campaign === '--patch-menu') {
+    await isolateClipboard();
+  }
   container = run(
     'docker',
     [
@@ -186,7 +221,11 @@ try {
       '--instrument-javascript=',
       ...(replay
         ? ['--reproduce', '/work/replay.trace']
-        : ['--time-limit', profile ? '60s' : campaign ? '35s' : '90s', '--exit-on-violation']),
+        : [
+            '--time-limit',
+            profile || campaign === '--patch-menu' ? '60s' : campaign ? '35s' : '90s',
+            '--exit-on-violation',
+          ]),
       '--output-path',
       '/work/bombadil.trace',
       url,
@@ -220,5 +259,6 @@ try {
       }
       await appExited;
     }
+    await clipboardBrowser?.close();
   }
 }
