@@ -1,5 +1,7 @@
 # BIR-200
 
+[![Latest release](https://img.shields.io/github/v/release/Dava96/bir-200)](https://github.com/Dava96/bir-200/releases/latest)
+[![Total release downloads](https://img.shields.io/github/downloads/Dava96/bir-200/total)](https://github.com/Dava96/bir-200/releases/latest)
 [![CI and release](https://github.com/Dava96/bir-200/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/ci.yml)
 [![Build Windows](https://github.com/Dava96/bir-200/actions/workflows/build-windows.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/build-windows.yml)
 [![Build macOS](https://github.com/Dava96/bir-200/actions/workflows/build-macos.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/build-macos.yml)
@@ -7,15 +9,31 @@
 
 BIR-200 is an independent desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
 
-## Watch the demo
+## Watch the demos
+
+### Edit an ALB backup
 
 Open an IR-200 backup, rename a patch, adjust amp gain, and edit the headphone volume. The video also shows how to save the edits and reopen the original recovery copy.
 
 https://github.com/user-attachments/assets/e4a61fe7-a23f-454f-be37-423104168bb5
 
+### Edit a connected IR-200
+
+Connect by USB, rename a patch, and write the change to the pedal. The demo shows how to verify the change, export a backup, and open the backup restore and WAV import dialogs.
+
+https://github.com/user-attachments/assets/e7e5ccd0-94a0-4731-804d-babbf437717c
+
 ## Get the app
 
-Check GitHub Releases for the Windows x64 executable or the macOS app for Apple silicon or Intel. The macOS builds use an ad hoc signature and have no notarization. If a release has no app attached, follow the build instructions. [Releases](https://github.com/Dava96/bir-200/releases) · [Build from source](#build-from-source)
+Download the latest release for your platform.
+
+| Platform | Latest download |
+| --- | --- |
+| Windows x64 | [Windows executable](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-windows-amd64.exe) |
+| macOS with Apple silicon | [macOS arm64 app](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-macos-arm64.zip) |
+| macOS with Intel | [macOS x64 app](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-macos-amd64.zip) |
+
+The macOS builds use an ad hoc signature and have no notarization. [Release notes](https://github.com/Dava96/bir-200/releases/latest) · [Build from source](#build-from-source)
 
 ## Edit a backup
 
