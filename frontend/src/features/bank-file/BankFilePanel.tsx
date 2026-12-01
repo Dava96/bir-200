@@ -325,6 +325,7 @@ export function BankFilePanel({ editor, openFile }: Props) {
         onSelect={editor.selectPatch}
         onMove={editor.movePatch}
         preparePatch={editor.preparePatch}
+        canCopyWithUserIRs={editor.canCopyWithUserIRs}
         replacePatch={editor.replacePatch}
         disabled={editor.pending}
         readOnly={editor.disabled}

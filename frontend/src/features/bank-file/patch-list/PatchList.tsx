@@ -31,7 +31,7 @@ const patchDragType = 'application/x-bir-200-patch';
 const overlayTransition = { duration: 0 };
 const menuOutsideEvents = ['mousedown', 'touchstart'];
 const confirmationCloseButton = { 'aria-label': 'Close patch confirmation' };
-const actions = ['duplicate', 'copy', 'paste', 'delete'] as const;
+const actions = ['duplicate', 'copy', 'copy-with-user-irs', 'paste', 'delete'] as const;
 
 export function memoryLabel(memory: number) {
   return String(memory).padStart(3, '0');
@@ -48,13 +48,14 @@ type Props = {
   onSelect: (memory: number) => void;
   onMove: (memory: number, slot: number) => void;
   preparePatch: ReturnType<typeof useBankFileSession>['patchEditor']['preparePatch'];
+  canCopyWithUserIRs: (memory: number) => Promise<boolean>;
   replacePatch: ReturnType<typeof useBankFileSession>['patchEditor']['replacePatch'];
   disabled: boolean;
   readOnly: boolean;
 };
 
 type PatchConfirmation = {
-  action: Exclude<PatchAction, 'copy'>;
+  action: Exclude<PatchAction, 'copy' | 'copy-with-user-irs'>;
   patch: ListedPatch;
   shared: SharedPatch;
 };
@@ -70,6 +71,7 @@ export function PatchList({
   onSelect,
   onMove,
   preparePatch,
+  canCopyWithUserIRs,
   replacePatch,
   disabled,
   readOnly,
@@ -77,8 +79,14 @@ export function PatchList({
   const [query, setQuery] = useState('');
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [menu, setMenu] = useState<{ patch: ListedPatch; left: number; top: number } | null>(null);
+  const [menu, setMenu] = useState<{
+    patch: ListedPatch;
+    left: number;
+    top: number;
+    copyWithUserIRs: boolean | null;
+  } | null>(null);
   const [confirmation, setConfirmation] = useState<PatchConfirmation | null>(null);
+  const [copyWithUserIRs, setCopyWithUserIRs] = useState<ListedPatch | null>(null);
   const [destination, setDestination] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -114,9 +122,18 @@ export function PatchList({
       trigger.current = row;
       row.focus({ preventScroll: true });
       onSelect(patch.memory);
-      setMenu({ patch, left, top });
+      const opened = { patch, left, top, copyWithUserIRs: null };
+      setMenu(opened);
+      const finishAvailability = (available: boolean) => {
+        setMenu((current) =>
+          current === opened ? { ...opened, copyWithUserIRs: available } : current
+        );
+      };
+      void canCopyWithUserIRs(patch.memory).then(finishAvailability, () =>
+        finishAvailability(false)
+      );
     },
-    [disabled, onSelect, patches]
+    [canCopyWithUserIRs, disabled, onSelect, patches]
   );
   const closeMenu = useCallback(() => setMenu(null), []);
   const anchorStyle = useMemo(() => ({ left: menu?.left, top: menu?.top }), [menu]);
@@ -179,6 +196,10 @@ export function PatchList({
       if (!menu || !action) {
         return;
       }
+      if (action === 'copy-with-user-irs') {
+        setCopyWithUserIRs(menu.patch);
+        return;
+      }
       const shared = await preparePatch(action, menu.patch);
       if (shared && action !== 'copy') {
         setDestination('');
@@ -190,6 +211,7 @@ export function PatchList({
 
   const closeConfirmation = useCallback(() => {
     setConfirmation(null);
+    setCopyWithUserIRs(null);
     requestAnimationFrame(() => {
       const target = trigger.current?.isConnected ? trigger.current : searchInput.current;
       target?.focus({ preventScroll: true });
@@ -227,6 +249,13 @@ export function PatchList({
       closeConfirmation();
     }
   }, [closeConfirmation, confirmation, replacePatch, target]);
+
+  const confirmCopyWithUserIRs = useCallback(() => {
+    if (copyWithUserIRs) {
+      void preparePatch('copy-with-user-irs', copyWithUserIRs);
+      closeConfirmation();
+    }
+  }, [closeConfirmation, copyWithUserIRs, preparePatch]);
 
   const move = useCallback(
     (patch: ListedPatch, slot: number) => {
@@ -385,6 +414,7 @@ export function PatchList({
         </div>
         <Menu.Dropdown
           onKeyDown={tabFromMenu}
+          aria-busy={menu?.copyWithUserIRs === null || undefined}
           aria-labelledby={undefined}
           aria-label={menu ? `Actions for memory ${memoryLabel(menu.patch.slot)}` : 'Patch actions'}
         >
@@ -403,6 +433,11 @@ export function PatchList({
           >
             Copy
           </Menu.Item>
+          {menu?.copyWithUserIRs ? (
+            <Menu.Item value="copy-with-user-irs" onClick={chooseAction}>
+              Copy Patch with User IRs
+            </Menu.Item>
+          ) : null}
           <Menu.Item disabled={readOnly} value="paste" onClick={chooseAction}>
             Paste
           </Menu.Item>
@@ -413,17 +448,29 @@ export function PatchList({
         </Menu.Dropdown>
       </Menu>
       <Modal
-        opened={confirmation !== null}
+        opened={confirmation !== null || copyWithUserIRs !== null}
         onClose={closeConfirmation}
         title={
-          isDelete ? 'Delete patch?' : isDuplicate ? 'Duplicate patch' : 'Replace selected patch?'
+          copyWithUserIRs
+            ? 'Copy Patch with User IRs?'
+            : isDelete
+              ? 'Delete patch?'
+              : isDuplicate
+                ? 'Duplicate patch'
+                : 'Replace selected patch?'
         }
         transitionProps={overlayTransition}
         closeButtonProps={confirmationCloseButton}
         returnFocus={false}
         centered
       >
-        {isDelete && target ? (
+        {copyWithUserIRs ? (
+          <p>
+            The clipboard will include the user IR data for{' '}
+            <strong>{patchName(copyWithUserIRs)}</strong>. Only share IRs you have permission to
+            redistribute.
+          </p>
+        ) : isDelete && target ? (
           <p>
             Delete the current patch in memory <strong>{slotLabel(target)}</strong> and restore its
             factory preset, <strong>{sourceName}</strong>?
@@ -442,7 +489,13 @@ export function PatchList({
               Pasting <strong>{sourceName}</strong> will replace the selected patch in memory{' '}
               <strong>{slotLabel(target)}</strong>.
             </p>
-            {confirmation?.shared.usesUserIR ? (
+            {confirmation?.shared.irs?.length ? (
+              <p>
+                {confirmation.shared.newIRCount
+                  ? 'Saving will add the included user IRs to free slots and reuse any matching IRs.'
+                  : 'The destination already has matching user IRs. This patch will use those slots.'}
+              </p>
+            ) : confirmation?.shared.usesUserIR ? (
               <p>
                 This patch uses a user IR. Its sound depends on the IR stored in the same slot of
                 this backup.
@@ -456,10 +509,10 @@ export function PatchList({
           </Button>
           <Button
             color={isDelete ? 'red' : undefined}
-            disabled={!target}
-            onClick={confirmReplacement}
+            disabled={!target && !copyWithUserIRs}
+            onClick={copyWithUserIRs ? confirmCopyWithUserIRs : confirmReplacement}
           >
-            {isDelete ? 'Yes, delete' : 'Replace patch'}
+            {copyWithUserIRs ? 'Copy patch' : isDelete ? 'Yes, delete' : 'Replace patch'}
           </Button>
         </Group>
       </Modal>

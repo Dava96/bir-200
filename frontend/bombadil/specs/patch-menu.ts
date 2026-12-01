@@ -7,12 +7,18 @@ export { noSettingsProbeFailed } from './support.ts';
 
 const attribute = 'data-bombadil-patch-menu';
 const menuItems = ['Duplicate', 'Copy', 'Paste', 'Delete'];
+const copyWithIRs = 'Copy Patch with User IRs';
+const pasteWithIRs = 'Paste with User IRs';
 const dialogTitles = {
   Duplicate: 'Duplicate patch',
   Paste: 'Replace selected patch?',
   Delete: 'Delete patch?',
+  [pasteWithIRs]: 'Replace selected patch?',
 };
-const scenarios = Object.keys(dialogTitles).flatMap((action) =>
+const scenarios = ['Duplicate', 'Paste', 'Delete'].flatMap((action) =>
+  ['cancel', 'confirm'].map((outcome) => ({ action, outcome }))
+);
+const irScenarios = [copyWithIRs, pasteWithIRs].flatMap((action) =>
   ['cancel', 'confirm'].map((outcome) => ({ action, outcome }))
 );
 const keys = { Tab: 9, Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40 };
@@ -24,7 +30,9 @@ const row = (ui, memory) => rows(ui).find((entry) => entry.dataset.memory === me
 const label = (entry) => entry.getAttribute('aria-label');
 const slot = (entry) => entry.dataset.slot.padStart(3, '0');
 const item = (ui, name) =>
-  menu(ui)?.querySelector(`[role="menuitem"][value="${name.toLowerCase()}"]`);
+  menu(ui)?.querySelector(
+    `[role="menuitem"][value="${name === copyWithIRs ? 'copy-with-user-irs' : name.toLowerCase()}"]`
+  );
 const read = (document) => JSON.parse(document.documentElement.getAttribute(attribute) ?? 'null');
 const write = (document, state) =>
   document.documentElement.setAttribute(attribute, JSON.stringify(state));
@@ -95,6 +103,8 @@ const begin = checkedAction(
       })
     );
     const popup = await ui.wait(() => menu(ui), 'patch action menu');
+    await ui.wait(() => popup.getAttribute('aria-busy') !== 'true', 'user IR availability checked');
+    const withIR = memory === state.memories[0];
     ui.check(popup.getAttribute('aria-label'), `Actions for memory ${slot(target)}`, 'menu name');
     ui.check(target.getAttribute('aria-expanded'), 'true', 'open menu state');
     ui.check(target.getAttribute('aria-current'), 'true', 'active memory');
@@ -102,11 +112,11 @@ const begin = checkedAction(
       Array.from(popup.querySelectorAll('[role="menuitem"]'), (entry) =>
         entry.textContent.trim()
       ).join(','),
-      menuItems.join(','),
+      (withIR ? ['Duplicate', 'Copy', copyWithIRs, 'Paste', 'Delete'] : menuItems).join(','),
       'menu actions and roles'
     );
     await focusIs(ui, () => item(ui, 'Duplicate'), 'Duplicate on menu open');
-    write(document, { ...state, current: { ...scenario, memory, index: 0 } });
+    write(document, { ...state, current: { ...scenario, memory, withIR, index: 0 } });
   }
 );
 
@@ -115,15 +125,44 @@ function press(key, verify) {
 }
 
 function stepsFor(current) {
-  const { action, memory, outcome } = current;
+  const { action, memory, outcome, withIR } = current;
   const downTo = (name) => press('ArrowDown', (ui) => focusIs(ui, () => item(ui, name), name));
   const navigation = {
     Copy: [downTo('Copy')],
-    Paste: [downTo('Copy'), downTo('Paste')],
+    Paste: [downTo('Copy'), ...(withIR ? [downTo(copyWithIRs)] : []), downTo('Paste')],
+    [pasteWithIRs]: [downTo('Copy'), downTo('Paste')],
     Delete: [press('ArrowUp', (ui) => focusIs(ui, () => item(ui, 'Delete'), 'Delete'))],
     Duplicate: [],
   };
   const steps = navigation[action];
+  if (action === copyWithIRs) {
+    return [
+      downTo('Copy'),
+      downTo(copyWithIRs),
+      press('Enter', async (ui) => {
+        const panel = await ui.wait(() => dialog(ui), 'permission reminder');
+        ui.check(panel.textContent.includes('permission to redistribute'), true, 'IR reminder');
+        await focusIs(ui, () => ui.button('Cancel'), 'cancel by default');
+      }),
+      ...(outcome === 'confirm'
+        ? [press('Tab', (ui) => focusIs(ui, () => ui.button('Copy patch'), 'copy action'))]
+        : []),
+      press('Enter', async (ui, state) => {
+        await dialogCloses(ui, memory);
+        if (outcome === 'confirm') {
+          const message = `Copied memory ${state.labels[memory]} with its user IRs to the clipboard.`;
+          await ui.wait(
+            () =>
+              Array.from(ui.document.querySelectorAll('output')).some(
+                (entry) => entry.textContent === message
+              ),
+            'user IR copy confirmation'
+          );
+        }
+        checkRows(ui, state);
+      }),
+    ];
+  }
   if (action === 'Copy') {
     return [
       ...steps,
@@ -147,11 +186,11 @@ function stepsFor(current) {
     ...steps,
     press('Enter', async (ui, state) => {
       const panel = await ui.wait(() => dialog(ui), dialogTitles[action]);
-      ui.check(
-        ui.document.getElementById(panel.getAttribute('aria-labelledby')).textContent,
-        dialogTitles[action],
-        'dialog name'
+      const title = await ui.wait(
+        () => ui.document.getElementById(panel.getAttribute('aria-labelledby') ?? ''),
+        'dialog title'
       );
+      ui.check(title.textContent, dialogTitles[action], 'dialog name');
       ui.check(panel.getAttribute('aria-modal'), 'true', 'modal semantics');
       await focusIs(ui, () => ui.button(cancel), 'safe action on dialog open');
       ui.check(
@@ -160,6 +199,13 @@ function stepsFor(current) {
         'menu state after opening dialog'
       );
       checkRows(ui, state);
+      if (action === pasteWithIRs) {
+        ui.check(
+          panel.textContent.includes('already has matching user IRs'),
+          true,
+          'matching IR reuse'
+        );
+      }
       if (action === 'Duplicate') {
         const select = panel.querySelector('select');
         ui.check(select.labels[0].textContent, 'Destination memory', 'destination field label');
@@ -240,7 +286,11 @@ const verify = checkedAction('verify patch menu keyboard step', async (document,
     write(document, {
       ...state,
       current: null,
-      clipboard: current.action === 'Copy' ? current.memory : state.clipboard,
+      clipboard:
+        current.action === 'Copy' ||
+        (current.action === copyWithIRs && current.outcome === 'confirm')
+          ? current.memory
+          : state.clipboard,
       completed:
         current.action === 'Copy'
           ? state.completed
@@ -264,15 +314,19 @@ export const patchMenuActions = actions(() => {
   const remaining = scenarios.filter(
     ({ action, outcome }) => !state.completed.includes(`${action} ${outcome}`)
   );
-  return remaining.length
-    ? remaining.flatMap((scenario) => {
-        const memories =
-          scenario.action === 'Paste'
-            ? state.memories.filter((memory) => memory !== state.clipboard)
-            : state.memories;
-        return memories.map((memory) => begin(scenario, memory));
-      })
-    : ['Wait'];
+  if (remaining.length) {
+    return remaining.flatMap((scenario) => {
+      const memories =
+        scenario.action === 'Paste'
+          ? state.memories.filter((memory) => memory !== state.clipboard)
+          : state.memories;
+      return memories.map((memory) => begin(scenario, memory));
+    });
+  }
+  const nextIR = irScenarios.find(
+    ({ action, outcome }) => !state.completed.includes(`${action} ${outcome}`)
+  );
+  return nextIR ? [begin(nextIR, state.memories[nextIR.action === copyWithIRs ? 0 : 1])] : ['Wait'];
 });
 
 export const patchMenuKeepsMemoryCount = always(
@@ -280,5 +334,5 @@ export const patchMenuKeepsMemoryCount = always(
 );
 
 export const allPatchConfirmationsChecked = eventually(
-  () => snapshot.current?.state?.completed.length === scenarios.length
-).within(45, 'seconds');
+  () => snapshot.current?.state?.completed.length === scenarios.length + irScenarios.length
+).within(55, 'seconds');

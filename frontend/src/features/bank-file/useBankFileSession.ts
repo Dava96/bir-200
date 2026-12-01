@@ -3,6 +3,7 @@ import { Clipboard, Events } from '@wailsio/runtime';
 import { BankfileCloseRequested } from '../../../bindings/events';
 import {
   Service,
+  type CabOption,
   type DeviceSettingsEdit,
   type EQSettings,
   type PatchEdit,
@@ -25,7 +26,7 @@ import {
 type Source = 'file' | 'recovery';
 type Confirmation = Source | 'close';
 type Operation = Source | 'save';
-export type PatchAction = 'copy' | 'paste' | 'duplicate' | 'delete';
+export type PatchAction = 'copy' | 'copy-with-user-irs' | 'paste' | 'duplicate' | 'delete';
 
 const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null, midiMap: {} };
 const emptyPatches: NonNullable<Summary['patches']> = [];
@@ -51,7 +52,7 @@ export function useBankFileSession() {
   const [details, setDetails] = useState<PatchDetailsByMemory>({});
   const [drafts, setDrafts] = useState<PatchDrafts>({});
   const [replacementDetails, setReplacementDetails] = useState<
-    Partial<Record<number, { view: PatchView }>>
+    Partial<Record<number, { view: PatchView; irs: CabOption[] }>>
   >({});
   const [deviceDraft, setDeviceDraft] = useState(emptyDeviceEdit);
   const [order, setOrder] = useState<number[] | null>(null);
@@ -347,13 +348,15 @@ export function useBankFileSession() {
   const isPatchDirty = (patch: ListedPatch) =>
     Boolean(drafts[patch.memory]) || patch.memory !== patch.slot;
 
+  const canCopyWithUserIRs = useCallback(
+    (memory: number) =>
+      Service.CopyWithUserIRsAvailable(currentDrafts.current[memory] ?? patchEdit(memory)),
+    []
+  );
+
   const preparePatch = async (action: PatchAction, patch: ListedPatch) => {
-    if (
-      !bank ||
-      operationInProgress.current ||
-      closing.current ||
-      (bank.readOnly && action !== 'copy')
-    ) {
+    const copy = action === 'copy' || action === 'copy-with-user-irs';
+    if (!bank || operationInProgress.current || closing.current || (bank.readOnly && !copy)) {
       return null;
     }
     operationInProgress.current = true;
@@ -361,19 +364,28 @@ export function useBankFileSession() {
     setPatchNotice('');
     try {
       if (action === 'paste') {
-        return await Service.ReadSharedPatch(await Clipboard.Text());
+        const pending = Object.values(currentDrafts.current).filter((edit): edit is PatchEdit =>
+          Boolean(edit?.replacement && edit.memory !== patch.memory)
+        );
+        return await Service.ReadSharedPatch(await Clipboard.Text(), pending);
       }
       if (action === 'delete') {
         return await Service.FactoryPatch(patch.slot);
       }
-      const shared = await Service.SharePatch(
-        currentDrafts.current[patch.memory] ?? patchEdit(patch.memory)
-      );
-      if (action === 'copy' && shared) {
+      const edit = currentDrafts.current[patch.memory] ?? patchEdit(patch.memory);
+      if (action === 'duplicate') {
+        return await Service.DuplicatePatch(edit);
+      }
+      const shared =
+        action === 'copy-with-user-irs'
+          ? await Service.SharePatchWithUserIRs(edit)
+          : await Service.SharePatch(edit);
+      if (copy && shared) {
         await Clipboard.SetText(shared.text);
         const name = shared.view?.name || 'Unnamed patch';
         const slot = String(patch.slot).padStart(3, '0');
-        setPatchNotice(`Copied memory ${slot} ${name} to the clipboard.`);
+        const included = action === 'copy-with-user-irs' ? ' with its user IRs' : '';
+        setPatchNotice(`Copied memory ${slot} ${name}${included} to the clipboard.`);
       }
       return shared;
     } catch (cause) {
@@ -393,7 +405,7 @@ export function useBankFileSession() {
       ...currentDrafts.current,
       [memory]: { ...patchEdit(memory), replacement: shared.text },
     });
-    setReplacementDetails((current) => ({ ...current, [memory]: { view } }));
+    setReplacementDetails((current) => ({ ...current, [memory]: { view, irs: shared.irs ?? [] } }));
     setError('');
     setSaved(false);
   };
@@ -425,7 +437,12 @@ export function useBankFileSession() {
       }
       setBank(
         (current) =>
-          current && { ...current, patches: result.patches, deviceSettings: result.deviceSettings }
+          current && {
+            ...current,
+            patches: result.patches,
+            deviceSettings: result.deviceSettings,
+            cabOptions: result.cabOptions,
+          }
       );
       if ((reordered || Object.keys(replacementDetails).length > 0) && memory !== null) {
         generation.current++;
@@ -458,6 +475,16 @@ export function useBankFileSession() {
     updateOrder,
   ]);
 
+  const importedIRs = memory !== null ? replacementDetails[memory]?.irs : undefined;
+  const cabOptions = importedIRs?.length
+    ? [
+        ...(bank?.cabOptions ?? []),
+        ...importedIRs.filter(
+          (ir) => !bank?.cabOptions?.some((option) => option.value === ir.value)
+        ),
+      ]
+    : (bank?.cabOptions ?? null);
+
   return {
     bank,
     patchEditor: {
@@ -468,7 +495,7 @@ export function useBankFileSession() {
         gainModes: bank.gainModes,
         gainMax: bank.gainMax,
         ampLevelMax: bank.ampLevelMax,
-        cabOptions: bank.cabOptions,
+        cabOptions,
         cabLevelMax: bank.cabLevelMax,
         signal: bank.signal,
       },
@@ -486,6 +513,7 @@ export function useBankFileSession() {
       selectPatch,
       movePatch,
       retryPatch,
+      canCopyWithUserIRs,
       preparePatch,
       replacePatch,
       edit,

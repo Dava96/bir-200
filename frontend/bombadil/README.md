@@ -82,6 +82,10 @@ and the order in which it cancels and confirms Duplicate, Paste, and Delete.
 It checks menu names and states, keyboard navigation, focus inside each modal
 and after dismissal, the patch count, and which memory gets a draft. Copy and
 Paste use an isolated clipboard so the Windows clipboard stays available to
-the user. The campaign discards every staged change, and the launcher checks
+the user. The launcher configures a user IR in its disposable fixture. The
+campaign checks that Copy Patch with User IRs appears for an active cabinet
+selection, stays hidden for a linked cabinet's inactive channel, and can
+be cancelled or confirmed before pasting into a bank with a matching IR.
+The campaign discards every staged change, and the launcher checks
 that the disposable ALB stays byte-for-byte unchanged. Append a trace path
 after the three inputs to replay the same sequence.

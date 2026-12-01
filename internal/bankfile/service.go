@@ -121,6 +121,7 @@ func (s *Service) Save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 	} else {
 		result.Patches = s.current.patchRows()
 		result.DeviceSettings = s.current.deviceSettings()
+		result.CabOptions = cabinetOptions(s.current.file)
 	}
 	return result, nil
 }

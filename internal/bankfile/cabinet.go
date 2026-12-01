@@ -99,18 +99,22 @@ func cabinetOptions(file *backup.File) []CabOption {
 		if slot == nil {
 			continue
 		}
-		value, err := cabinet.UserImpulseResponse(i + 1)
-		if err != nil {
-			break
+		if i < cabinet.UserImpulseResponseCount {
+			options = append(options, userIROption(file, i+1))
 		}
-		label := value.String()
-		if name, err := slot.Name(); err == nil && name != "" {
-			label += " · " + name
-		}
-		filename, _ := slot.Filename()
-		options = append(options, CabOption{Value: value, Label: label, Group: "User IRs", Filename: filename})
 	}
 	return options
+}
+
+func userIROption(file *backup.File, number int) CabOption {
+	slot := file.ImpulseResponseData[number-1]
+	value, _ := cabinet.UserImpulseResponse(number)
+	label := value.String()
+	if name, err := slot.Name(); err == nil && name != "" {
+		label += " · " + name
+	}
+	filename, _ := slot.Filename()
+	return CabOption{Value: value, Label: label, Group: "User IRs", Filename: filename}
 }
 
 func (c *CabSettings) Block() (*cabinet.Block, error) {

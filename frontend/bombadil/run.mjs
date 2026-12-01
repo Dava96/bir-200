@@ -45,7 +45,7 @@ const suite = fileURLToPath(new URL('.', import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), 'bir200-device-bombadil-'));
 const fixture = join(directory, 'settings.alb');
 const executable = join(directory, 'desktop.exe');
-const baseline = readFileSync(resolve(source));
+let baseline = readFileSync(resolve(source));
 copyFileSync(resolve(source), fixture);
 if (mixed) {
   copyFileSync(fixture, join(directory, 'baseline.alb'));
@@ -84,6 +84,15 @@ function run(command, args, capture = false, env = process.env) {
 
 run('wails3', ['task', 'frontend:build']);
 run('go', ['test', '-c', '-o', executable, '.']);
+
+if (campaign === '--patch-menu') {
+  run(executable, ['-test.run=^TestPrepareBombadilPatchMenu$'], false, {
+    ...process.env,
+    BIR200_TEST_ALB: '',
+    BIR200_BOMBADIL_PATCH_MENU_ALB: fixture,
+  });
+  baseline = readFileSync(fixture);
+}
 
 function checkMixedALB(prepare) {
   run(executable, ['-test.run=^TestBombadilMixedALB$', '-test.v'], false, {

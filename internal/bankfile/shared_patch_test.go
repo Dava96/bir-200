@@ -11,6 +11,8 @@ import (
 
 	"github.com/Dava96/bir-200-core/assignment"
 	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/cabinet"
+	"github.com/Dava96/bir-200-core/ir/wav"
 )
 
 func TestSharedPatchReplacesExistingMemoryWithDraftAndPreservedBlocks(t *testing.T) {
@@ -60,7 +62,7 @@ func TestSharedPatchReplacesExistingMemoryWithDraftAndPreservedBlocks(t *testing
 	}
 	invalidText := header + "\n" + string(data)
 	const invalidInputMessage = "BIR-200 couldn't paste this patch. It uses input profile 255, but the IR-200 supports profiles 1 to 10. Copy the patch again from the BIR-200 patch list, or ask the sender for a fresh copy."
-	if patch, err := editor.ReadSharedPatch(invalidText); patch != nil || err == nil || err.Error() != invalidInputMessage {
+	if patch, err := editor.ReadSharedPatch(invalidText, nil); patch != nil || err == nil || err.Error() != invalidInputMessage {
 		t.Fatalf("invalid clipboard preview: %v, %v", patch, err)
 	}
 	result, err = editor.Save([]PatchEdit{{Memory: destination, Replacement: invalidText}}, nil, DeviceSettingsEdit{})
@@ -105,5 +107,53 @@ func TestFactoryPatchUsesDisplayedMemory(t *testing.T) {
 	}
 	if _, err := editor.FactoryPatch(assignment.MemoryCount + 1); err == nil {
 		t.Fatal("factory patch accepted an out-of-range memory")
+	}
+}
+
+func TestCopyWithUserIRsUsesTheCabinetDraft(t *testing.T) {
+	s, _ := testSession(t)
+	const (
+		memory = 1
+		slot   = 7
+	)
+	patch, err := bank.FactoryPatch(memory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.file.SetPatch(memory, patch); err != nil {
+		t.Fatal(err)
+	}
+	editor := &Service{current: s}
+	selection, err := cabinet.UserImpulseResponse(slot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cab, err := readCab(patch.Cabinet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cab.Linked = true
+	cab.A.Selection = selection
+	edit := PatchEdit{Memory: memory, Cab: cab}
+	if editor.CopyWithUserIRsAvailable(edit) {
+		t.Fatal("empty IR slot made a draft eligible")
+	}
+	coefficients := make([]byte, wav.CoefficientWordCount*wav.CoefficientWordBytes)
+	if err := s.file.ImportImpulseResponseCoefficients(slot, "Draft IR", "draft.wav", coefficients); err != nil {
+		t.Fatal(err)
+	}
+	if editor.CopyWithUserIRsAvailable(PatchEdit{Memory: memory}) || !editor.CopyWithUserIRsAvailable(edit) {
+		t.Fatal("eligibility did not follow the draft")
+	}
+	copied, err := editor.SharePatchWithUserIRs(edit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paste, err := editor.ReadSharedPatch(copied.Text, nil)
+	if err != nil || paste.NewIRCount != 0 || len(paste.IRs) != 1 || paste.IRs[0].Value != selection {
+		t.Fatalf("expected the existing IR to be reused: %v, %v", paste, err)
+	}
+	if got, err := patch.Cabinet().Selection(cabinet.A); err != nil || got == selection {
+		t.Fatal("preparing the copy changed the original patch")
 	}
 }
