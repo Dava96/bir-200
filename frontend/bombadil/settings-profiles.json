@@ -1,0 +1,7 @@
+{
+  "io": ["Input", "Output Select", "Phones", "USB"],
+  "eq": ["Global EQ"],
+  "system": ["Memory Extent", "Expression Pedal Hold", "Other", "Modules"],
+  "assignments": ["Down and Up Footswitches", "External Footswitches", "Expression Pedal"],
+  "midi": ["MIDI Settings", "MIDI Program Change Map"]
+}
