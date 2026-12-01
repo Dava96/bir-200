@@ -1,7 +1,7 @@
 version: "3"
 
 vars:
-  APP: bin/bir-200{{if eq OS "windows"}}.exe{{end}}
+  APP: '{{if eq OS "windows"}}bin/BIR-200 Editor.exe{{else}}bin/bir-200{{end}}'
 
 tasks:
   dev:
@@ -26,16 +26,26 @@ tasks:
   build:
     deps: [frontend:build]
     cmds:
-      - go build -tags production {{if eq OS "windows"}}-ldflags="-H=windowsgui -extldflags=-static"{{end}} -o {{.APP}} .
+      - task: windows:resources
+      - go build -tags production {{if eq OS "windows"}}-ldflags="-H=windowsgui -extldflags=-static"{{end}} -o "{{.APP}}" .
 
   build:dev:
     deps: [bindings]
     cmds:
-      - go build -o {{.APP}} .
+      - task: windows:resources
+      - go build -o "{{.APP}}" .
+
+  windows:resources:
+    platforms: [windows]
+    vars:
+      TARGET_ARCH:
+        sh: go env GOARCH
+    cmds:
+      - wails3 generate syso -arch {{.TARGET_ARCH}} -icon build/windows/icon.ico -manifest build/windows/app.manifest -info build/windows/info.json -out app_windows_{{.TARGET_ARCH}}.syso
 
   run:
     cmds:
-      - ./{{.APP}}
+      - '"./{{.APP}}"'
 
   test:roundtrip:
     deps: [frontend:build]
