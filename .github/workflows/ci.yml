@@ -12,17 +12,36 @@ permissions:
   contents: read
 
 jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Vale
+        env:
+          VALE_VERSION: 3.29.0
+          VALE_SHA256: 00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
+        run: |
+          asset="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${asset}" --output "$RUNNER_TEMP/$asset"
+          printf '%s  %s\n' "$VALE_SHA256" "$RUNNER_TEMP/$asset" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" vale
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Check reader documentation
+        run: |
+          vale --no-global sync
+          vale --no-global .
+
   build:
     name: Check and build Windows x64
-    if: >-
-      github.actor != 'dependabot[bot]' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: windows-2025
     timeout-minutes: 20
     env:
       CGO_ENABLED: '1'
-      GOPRIVATE: github.com/Dava96/bir-200-core
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -36,20 +55,6 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
-
-      - name: Download private core module
-        env:
-          GH_TOKEN: ${{ secrets.CORE_READ_TOKEN }}
-          GIT_CONFIG_COUNT: '2'
-          GIT_CONFIG_KEY_0: credential.https://github.com.helper
-          GIT_CONFIG_VALUE_0: ''
-          GIT_CONFIG_KEY_1: credential.https://github.com/Dava96/bir-200-core.helper
-          GIT_CONFIG_VALUE_1: '!gh auth git-credential'
-        run: |
-          if (-not $env:GH_TOKEN) {
-            throw 'Set CORE_READ_TOKEN in the repository Actions secrets with read access to bir-200-core.'
-          }
-          go mod download github.com/Dava96/bir-200-core
 
       - name: Install Go tools
         run: |
@@ -89,8 +94,6 @@ jobs:
     name: Verify ALB save and reopen for release
     if: vars.BIR200_BUILD_ENABLED == 'true' && github.event_name == 'push' && github.ref_type == 'tag'
     uses: ./.github/workflows/patch-roundtrip.yml
-    secrets:
-      CORE_READ_TOKEN: ${{ secrets.CORE_READ_TOKEN }}
 
   release:
     name: Publish GitHub release

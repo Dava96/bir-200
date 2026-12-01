@@ -4,3 +4,4 @@
 /frontend/dist/*
 !/frontend/dist/.gitkeep
 /frontend/node_modules/
+/.vale/styles/Google/

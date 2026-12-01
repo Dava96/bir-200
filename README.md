@@ -1,43 +1,65 @@
 # BIR-200
 
-An independent desktop editor and patch librarian for the BOSS IR-200, built with Go, Wails, React, TypeScript, and Mantine. The editor can browse an `.alb` bank, edit Amp and Cab settings, and save multiple patch edits to the opened file. Patch, backup format, and device operations live in [bir-200-core](https://github.com/Dava96/bir-200-core).
+BIR-200 is an independent Windows desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
 
-Select **Open backup** to load a bank. Asterisks identify unsaved patches and sections. **Save to File** writes the pending edits. The **Recovery copy** control shows where the original was saved and can open it for inspection.
+## Get the app
 
-Connect the pedal over USB and select **Connect via USB** to load its stored patches and device settings. Edit them in the usual screens, then select **Write to IR-200** to commit pending changes. The connection bar shows progress as the editor reads memories and user IR slot details.
+Check GitHub Releases for a Windows x64 executable. If a release has no executable attached, follow the build instructions. [Releases](https://github.com/Dava96/bir-200/releases) · [Build from source](#build-from-source)
 
-When a write changes the memory selected on the pedal, BIR-200 recalls that same memory to refresh the pedal display. This uses the pedal’s MIDI receive settings and program map. Unsaved front-panel edits are preserved, and the app reports when a recall was skipped.
+## Edit a backup
 
-Patch copy, paste, duplicate, and reorder work in a connected session.
+1. Select **Open backup** and choose an `.alb` file from BOSS IR Loader.
+2. Select a memory to edit a patch or open **Device Settings** to edit settings in the backup. An asterisk marks pending changes.
+3. Select **Save to File** to write the pending changes to the open backup.
 
-The **Device** menu can export the pedal's stored data to an `.alb` file, restore a complete `.alb` to the pedal, and import a WAV impulse response into a user IR slot. It can also reload the pedal after front-panel changes or disconnect the session. A full restore replaces stored patches, global settings, and user IRs. The backup and pedal must use the same USB mode.
+The first save creates a byte-for-byte recovery copy beside the original file. Later saves in the same session keep that copy. Select **Recovery copy** to view its location or reopen it read-only. If the backup changes on disk while you edit it, reopen the file before saving again.
 
-## Development
+## Edit a connected pedal
 
-Install Go 1.27.4, Node.js 24 or newer with npm, and the [native prerequisites for Wails v3](https://v3.wails.io/getting-started/installation/). Make sure the Go binary install directory is on your PATH.
+1. Connect the IR-200 by USB. If its USB mode is **VENDOR**, install the BOSS IR-200 driver.
+2. Select **Connect via USB**. Wait for the progress bar to finish reading stored patches, settings, and user IR slot details.
+3. Edit patches or settings, then select **Write to IR-200** to apply pending changes. You can copy, paste, duplicate, and reorder patches in a connected session.
 
-The USB MIDI driver uses CGO. On Windows, put a MinGW-w64 C and C++ toolchain on PATH and enable CGO with `$env:CGO_ENABLED = '1'`.
+After a write to the selected memory, BIR-200 can recall that memory to refresh the pedal display. The recall depends on the MIDI receive settings and program map. BIR-200 preserves unsaved front-panel edits and reports when it skips the recall.
 
-The pinned core module is private. Use Git HTTPS credentials with read access to `Dava96/bir-200-core` and add `github.com/Dava96/bir-200-core` to your `GOPRIVATE` setting. If you use GitHub CLI for Git credentials, run `gh auth setup-git` after signing in. See the [Go private module setup](https://go.dev/ref/mod#private-modules).
+| If you want to | Use the **Device** menu |
+| --- | --- |
+| Save the pedal's stored state to a file | **Export backup (.alb)…** |
+| Restore stored patches, global settings, and user impulse responses (IRs) | **Restore backup (.alb)…**. Use a complete backup with the same USB mode as the pedal. |
+| Replace the audio in a user IR slot | **Import WAV impulse response…** |
+| Pick up changes made on the front panel | **Reload from IR-200** |
+| Close the USB session | **Disconnect** |
 
-```sh
+## Build from source
+
+Install Go 1.27.4 or later, Node.js 24 with npm, and the native requirements for Wails v3. On Windows, add the Go binary directory and a MinGW-w64 C and C++ toolchain to `PATH`. The USB MIDI driver needs `cgo`. [Wails prerequisites](https://v3.wails.io/getting-started/installation/)
+
+From the repository root, run the following commands in PowerShell.
+
+```powershell
+$env:CGO_ENABLED = '1'
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 npm --prefix frontend ci
 wails3 dev
 ```
 
-- `wails3 task check` generates TypeScript bindings and runs TypeScript, Oxlint, Oxfmt, golangci-lint, Go vet, and Go tests.
-- `wails3 build` builds the frontend and embeds it in the desktop executable in `bin/`.
-- `npm --prefix frontend run format` formats frontend source and configuration with Oxfmt.
+Use `wails3 build` to bundle the frontend and build the executable in `bin/`. The app uses the public version of Core pinned in `go.mod`. Go downloads and verifies it using `go.sum`. [Module dependencies](go.mod)
 
-Wails provides the native window, dialogs, Go bindings, and asset hosting. Vite handles React hot reload during development and produces the web assets for the desktop build.
+## Contribute
 
-On Windows, BIR-200 disables WebView2's minimal window feature to work around an eyedropper regression in Runtime 158. Microsoft reports a fix in Runtime 159. [WebView2 issue #5825](https://github.com/MicrosoftEdge/WebView2Feedback/issues/5825)
+Open a pull request against `main` with a description of the change and how you verified it. Keep your branch up to date with `main`, resolve review conversations, and get one approving review from a maintainer. New commits dismiss stale approvals.
+
+- Run `wails3 task check` to regenerate the TypeScript bindings and run frontend checks, Go lint, vet, and tests.
+- Run `npm --prefix frontend run format` to format frontend changes.
+- For Markdown changes, install Vale 3.29.0 and run `vale --no-global sync` followed by `vale --no-global .` from the repository root. [Vale release](https://github.com/vale-cli/vale/releases/tag/v3.29.0)
+- Use the desktop property tests for state, keyboard, or focus scenarios. [Bombadil guide](frontend/bombadil/README.md)
+
+Wails starts in `main.go` and provides the native window, dialogs, and bindings. Desktop editing sessions live in `internal/bankfile/`. The React shell is in `frontend/src/app/`, and feature components are in `frontend/src/features/`. Core owns the backup format, patch validation, and pedal protocol. [BIR-200 Core](https://github.com/Dava96/bir-200-core)
 
 ## Deterministic ALB round trips
 
-Run the Windows desktop test with an isolated WebView profile and disposable ALB files. The runner uses the pinned Core module. Set `BIR200_CORE_DIR` to use a local Core checkout. The native test substitutes the file picker with the fixture path. The editor, Wails bindings, save, and reopen run normally.
+Run the save-and-reopen tests on Windows after installing the build prerequisites. The runner uses disposable backups and an isolated WebView2 profile. It drives the native app, saves edits, restarts the app, verifies reopened controls, and uses Core to compare the complete backup.
 
 ```powershell
 wails3 task test:roundtrip
@@ -45,30 +67,16 @@ node frontend/roundtrip/run.mjs --domain eq --profile full
 node frontend/roundtrip/run.mjs --domain device-settings
 ```
 
-The patch domains are `amp`, `noise`, `loop`, `cabinet`, `eq`, and `ambience`. The default runs the smoke profile for each domain independently. The full profile checks every supported value for that domain. Each domain saves, restarts, verifies all reopened controls, and runs core's independent ALB byte comparison. The runner prints the output directory and saves a screenshot if UI verification fails.
+The default smoke profile runs representative values for `amp`, `noise`, `loop`, `cabinet`, `eq`, `ambience`, and Device Settings. The full patch profile checks every supported value. Device Settings covers scalar controls and both Global EQ modes on each channel. It also verifies that the recovery copy opens read-only and stays byte-for-byte unchanged. The runner prints the output directory and saves a screenshot if a UI check fails.
 
-The local default and hosted matrix also exercise Device Settings. Its save-and-reopen test covers all scalar controls and every Global EQ parameter in both modes on each channel. It checks that the original recovery copy opens read-only and remains byte-for-byte unchanged, and uses Core to verify the entire saved ALB.
+The runner uses the pinned Core version. To test a local Core checkout, set `BIR200_CORE_DIR` and use a Go workspace if you also want the desktop build to use that checkout.
 
-The **Patch round-trip tests** workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. For a manual hosted run, select the profile and optionally supply a different Core revision.
+### Verify on a physical IR-200
 
-To run the hardware mode, connect the IR-200 to a Windows x64 runner labeled `ir200`. Run the agent in an interactive Windows session with WebView2, the BOSS MIDI driver, and a C/C++ compiler for CGO available. From **Actions → Patch round-trip tests**, dispatch from `main` with **hardware** enabled and leave **core_ref** empty. The job captures the pedal, edits and reopens the desktop files, then loads, independently verifies, and restores each domain in sequence. Backups stay under `%LOCALAPPDATA%\BIR-200\hardware-tests` on the runner. See the [Core tool instructions](https://github.com/Dava96/bir-200-core/tree/main/tools/patch-roundtrip).
+Run hardware tests locally on Windows with WebView2, the BOSS MIDI driver, and `cgo` enabled. Use the Core runner to capture the pedal state into a fresh backup. Build the desktop assets with `wails3 task frontend:build`, then pass that backup to the desktop runner with `--baseline` and a fresh directory with `--output`. Run the Core runner's `pedal` command with `-write-device` against each generated patch-domain directory. The Core runner writes and reads back the edited banks, then restores and verifies the original state. [Capture and restore instructions](https://github.com/Dava96/bir-200-core/tree/main/tools/patch-roundtrip#verify-with-a-physical-ir-200)
 
 ## CI and releases
 
-GitHub Actions runs the project checks and scans Go and npm dependencies on pull requests from branches in this repository and pushes to `main`. The same checks run on demand from the Actions tab. The workflow skips fork and Dependabot pull requests because they lack access to the private core credential.
+GitHub Actions runs documentation, frontend, Go, and dependency checks on pull requests and pushes to `main`. The ALB workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. To run the ALB workflow on demand, choose a profile and optionally specify a different Core revision in **Actions**. [GitHub Actions](https://github.com/Dava96/bir-200/actions)
 
-Before the first run, add `CORE_READ_TOKEN` under **Settings → Secrets and variables → Actions** in this repository. Use a fine-grained GitHub token restricted to `Dava96/bir-200-core` with **Contents: Read-only** access.
-
-Executable builds, artifact uploads, and releases are paused by default. To resume them, set the `BIR200_BUILD_ENABLED` repository variable to `true` under **Settings → Secrets and variables → Actions → Variables**. With builds enabled, pushing a version tag such as `v0.1.0` publishes a GitHub release with the unsigned Windows x64 executable and generated release notes.
-
-## Layout
-
-- `main.go` wires the Wails app, window, assets, and services.
-- `internal/bankfile/` manages desktop editing sessions backed by a local file or a USB-connected pedal.
-- `frontend/src/app/` assembles the Mantine UI. `frontend/src/features/` groups components by desktop workflow.
-
-## File recovery
-
-When a bank opens, retain a byte-for-byte backup of the original file before permitting the first overwrite. Keep that opening snapshot across repeated saves. Use a distinct backup for each editing session so reopening a bank cannot overwrite an earlier recovery copy. Make the backup location visible and allow the user to reopen it for recovery. If backup creation fails, keep the bank available for inspection and preserve the original file.
-
-For file saves, finish writing a temporary file in the destination directory before replacing the opened bank.
+Executable builds and uploads use the `BIR200_BUILD_ENABLED` repository variable. When it is `true`, pushing a version tag such as `v0.1.0` publishes the unsigned Windows x64 executable and generated release notes after the build and ALB checks pass.
