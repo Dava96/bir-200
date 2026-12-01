@@ -1,5 +1,5 @@
-github.com/Dava96/bir-200-core v0.0.0-20261201094410-2277bdb4f881 h1:wMuqu7kk/gQCJNf1Ueg6otL3DwDBcvNexuUc3WH1ahU=
-github.com/Dava96/bir-200-core v0.0.0-20261201094410-2277bdb4f881/go.mod h1:2CtV43FRwOvld8/Q2KSk/hjm22o/A483MrdTTzy6Xao=
+github.com/Dava96/bir-200-core v0.0.0-20261201120716-7f8a33441bdb h1:OwR033Q5Xdq/w1+WzYd37gFjEtGfAWuHp0KQA/2iYbA=
+github.com/Dava96/bir-200-core v0.0.0-20261201120716-7f8a33441bdb/go.mod h1:2CtV43FRwOvld8/Q2KSk/hjm22o/A483MrdTTzy6Xao=
 github.com/adrg/xdg v0.5.3 h1:xRnxJXne7+oWDatRhR1JLnvuccuIeCoBu2rtuLqQB78=
 github.com/adrg/xdg v0.5.3/go.mod h1:nlTsY+NNiCBGCK2tpm09vRqfVzrc2fLmXGpBLF0zlTQ=
 github.com/coder/websocket v1.8.14 h1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=
@@ -28,6 +28,8 @@ github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 github.com/wailsapp/wails/v3 v3.0.0 h1:lBe89kFu23bVz1dc1H9v0srkHQgWsy7BAKpH4sLQuDw=
 github.com/wailsapp/wails/v3 v3.0.0/go.mod h1:U3p3/QfSer2XxXM3XWhwis9O7LvvuNKN/AcGoEFD+K8=
+gitlab.com/gomidi/midi/v2 v2.3.24 h1:afkq5nhlzKvZaj9QK80YbK8tH3lIlKLnPPP9HxxD7Do=
+gitlab.com/gomidi/midi/v2 v2.3.24/go.mod h1:jDpP4O4skYi+7iVwt6Zyp18bd2M4hkjtMuw2cmgKgfw=
 golang.org/x/sys v0.1.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.50.0 h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=

@@ -21,6 +21,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 20
     env:
+      CGO_ENABLED: '1'
       GOPRIVATE: github.com/Dava96/bir-200-core
     steps:
       - uses: actions/checkout@v7.0.1

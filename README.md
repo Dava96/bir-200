@@ -4,9 +4,19 @@ An independent desktop editor and patch librarian for the BOSS IR-200, built wit
 
 Select **Open backup** to load a bank. Asterisks identify unsaved patches and sections. **Save to File** writes the pending edits. The **Recovery copy** control shows where the original was saved and can open it for inspection.
 
+Connect the pedal over USB and select **Connect via USB** to load its stored patches and device settings. Edit them in the usual screens, then select **Write to IR-200** to commit pending changes. The connection bar shows progress as the editor reads memories and user IR slot details.
+
+When a write changes the memory selected on the pedal, BIR-200 recalls that same memory to refresh the pedal display. This uses the pedal’s MIDI receive settings and program map. Unsaved front-panel edits are preserved, and the app reports when a recall was skipped.
+
+Patch copy, paste, duplicate, and reorder work in a connected session.
+
+The **Device** menu can export the pedal's stored data to an `.alb` file, restore a complete `.alb` to the pedal, and import a WAV impulse response into a user IR slot. It can also reload the pedal after front-panel changes or disconnect the session. A full restore replaces stored patches, global settings, and user IRs. The backup and pedal must use the same USB mode.
+
 ## Development
 
 Install Go 1.27.4, Node.js 24 or newer with npm, and the [native prerequisites for Wails v3](https://v3.wails.io/getting-started/installation/). Make sure the Go binary install directory is on your PATH.
+
+The USB MIDI driver uses CGO. On Windows, put a MinGW-w64 C and C++ toolchain on PATH and enable CGO with `$env:CGO_ENABLED = '1'`.
 
 The pinned core module is private. Use Git HTTPS credentials with read access to `Dava96/bir-200-core` and add `github.com/Dava96/bir-200-core` to your `GOPRIVATE` setting. If you use GitHub CLI for Git credentials, run `gh auth setup-git` after signing in. See the [Go private module setup](https://go.dev/ref/mod#private-modules).
 
@@ -54,14 +64,8 @@ Executable builds, artifact uploads, and releases are paused by default. To resu
 ## Layout
 
 - `main.go` wires the Wails app, window, assets, and services.
-- `internal/bankfile/` adapts the native file picker and core's backup reader for the desktop UI. Future device workflows can have their own packages.
+- `internal/bankfile/` manages desktop editing sessions backed by a local file or a USB-connected pedal.
 - `frontend/src/app/` assembles the Mantine UI. `frontend/src/features/` groups components by desktop workflow.
-
-## Planned save behavior
-
-- **Save to File** writes the current edits to the opened .alb file.
-- **Save to Pedal** writes the current patch to the indicated memory on the connected pedal.
-- **Save All** saves to both destinations. Track each result independently so a partial failure identifies which destination still needs saving.
 
 ## File recovery
 
