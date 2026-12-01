@@ -91,6 +91,22 @@ export function DesktopShell() {
     save,
   } = useWorkspaceSession();
   const connected = Boolean(bank?.connected);
+  const operationStatus =
+    operation === 'save'
+      ? connected
+        ? 'Writing to the IR-200…'
+        : 'Saving backup'
+      : operation
+        ? operationLabel[operation]
+        : exportPath
+          ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
+          : bank?.readOnly
+            ? 'Recovery copy · read-only'
+            : saved
+              ? connected
+                ? 'Written to IR-200'
+                : 'File saved'
+              : '';
   const confirmationAction = {
     file: 'Opening another backup',
     recovery: 'Opening the recovery copy',
@@ -235,26 +251,16 @@ export function DesktopShell() {
             {error}
           </Alert>
         ) : null}
+        <VisuallyHidden component="output" aria-live="polite" aria-atomic="true">
+          {operationStatus}
+        </VisuallyHidden>
+        <VisuallyHidden component="output" aria-live="polite" aria-atomic="true">
+          {patchNotice}
+        </VisuallyHidden>
         <div className={styles.editorStatus}>
-          <output>
-            {operation === 'save'
-              ? connected
-                ? 'Writing to the IR-200…'
-                : 'Saving backup'
-              : operation
-                ? operationLabel[operation]
-                : exportPath
-                  ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
-                  : bank?.readOnly
-                    ? 'Recovery copy · read-only'
-                    : saved
-                      ? connected
-                        ? 'Written to IR-200'
-                        : 'File saved'
-                      : ''}
-          </output>
+          <output aria-hidden="true">{operationStatus}</output>
           {operation === 'connect' ? <DeviceLoadProgress /> : null}
-          <output>{patchNotice}</output>
+          <output aria-hidden="true">{patchNotice}</output>
           <output>
             {deviceDirty
               ? 'Unsaved device settings'
