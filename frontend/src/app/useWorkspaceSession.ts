@@ -71,20 +71,25 @@ export function useWorkspaceSession() {
   const [restoreStartedAt, setRestoreStartedAt] = useState<number | null>(null);
   const [closePending, setClosePending] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [closeError, setCloseError] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [exportPath, setExportPath] = useState('');
   const [wavFile, setWAVFile] = useState<WAVFile | null>(null);
   const [patchNotice, setPatchNotice] = useState('');
+  const [liveNotice, setLiveNotice] = useState('');
   const [recoveryPath, setRecoveryPath] = useState('');
   const generation = useRef(0);
   const loadingPatches = useRef(new Set<number>());
   const currentDrafts = useRef<PatchDrafts>({});
   const currentDeviceDraft = useRef(emptyDeviceEdit);
   const currentOrder = useRef<number[] | null>(null);
+  const pendingPreviews = useRef(new Map<number, PatchEdit>());
+  const previewInProgress = useRef<Promise<void> | null>(null);
   const operationInProgress = useRef(false);
   const closeAfterOperation = useRef(false);
   const closing = useRef(false);
+  const closeTrigger = useRef<HTMLElement | null>(null);
 
   const storedPatches = bank?.patches ?? emptyPatches;
   const patches = useMemo<ListedPatch[]>(
@@ -108,19 +113,75 @@ export function useWorkspaceSession() {
   const dirty = order !== null || Object.keys(drafts).length > 0 || deviceDirty;
   const disabled = Boolean(operation || bank?.readOnly);
 
-  const closeApp = useCallback(() => {
+  const queuePreview = useCallback((edit: PatchEdit) => {
+    pendingPreviews.current.set(edit.memory, edit);
+    if (previewInProgress.current) {
+      return;
+    }
+    const preview = async () => {
+      let next = pendingPreviews.current.values().next().value;
+      while (next) {
+        pendingPreviews.current.delete(next.memory);
+        try {
+          const message = await Service.PreviewPatch(next);
+          if (!pendingPreviews.current.has(next.memory)) {
+            const slot = String(next.memory).padStart(3, '0');
+            setLiveNotice(
+              message ||
+                (currentDrafts.current[next.memory]
+                  ? `Live preview on memory ${slot} · unwritten`
+                  : '')
+            );
+          }
+        } catch (cause) {
+          if (!pendingPreviews.current.has(next.memory)) {
+            setLiveNotice(`Live preview failed. ${errorMessage(cause)}`);
+          }
+        }
+        next = pendingPreviews.current.values().next().value;
+      }
+      previewInProgress.current = null;
+    };
+    previewInProgress.current = preview();
+  }, []);
+
+  const closeApp = useCallback((skipPreviewCleanup = false) => {
     if (closing.current) {
       return;
     }
     closing.current = true;
-    void Service.ConfirmClose().catch((cause: unknown) => {
+    setConfirmation(null);
+    setCloseError('');
+    pendingPreviews.current.clear();
+    void (async () => {
+      await previewInProgress.current;
+      await Service.ConfirmClose(skipPreviewCleanup);
+    })().catch((cause: unknown) => {
       closing.current = false;
-      setError(errorMessage(cause));
+      setCloseError(errorMessage(cause));
     });
   }, []);
 
+  const closeWithoutPreviewCleanup = useCallback(() => closeApp(true), [closeApp]);
+  const dismissCloseError = useCallback(() => {
+    setCloseError('');
+    const trigger = closeTrigger.current;
+    closeTrigger.current = null;
+    return trigger;
+  }, []);
+
   const requestClose = useCallback(() => {
+    if (closeError || closing.current) {
+      return;
+    }
     const field = document.activeElement;
+    if (
+      field instanceof HTMLElement &&
+      field !== document.body &&
+      !field.closest('[role="dialog"]')
+    ) {
+      closeTrigger.current = field;
+    }
     if (field instanceof HTMLInputElement && field.hasAttribute('data-commit-on-blur')) {
       field.blur();
     }
@@ -136,7 +197,7 @@ export function useWorkspaceSession() {
     } else {
       closeApp();
     }
-  }, [closeApp]);
+  }, [closeApp, closeError]);
 
   useEffect(() => Events.On(BankfileCloseRequested, requestClose), [requestClose]);
 
@@ -252,9 +313,11 @@ export function useWorkspaceSession() {
           : undefined;
       let allowQueuedClose = true;
       try {
+        await previewInProgress.current;
+        setLiveNotice('');
         let opened: Summary | null = null;
         if (target === 'disconnect') {
-          await Service.DisconnectDevice();
+          setPatchNotice(await Service.DisconnectDevice());
         } else {
           opened =
             typeof target !== 'string'
@@ -384,9 +447,13 @@ export function useWorkspaceSession() {
         return;
       }
       setSaved(false);
-      updateDrafts(updatePatchDraft(currentDrafts.current, memory, original, section, value));
+      const next = updatePatchDraft(currentDrafts.current, memory, original, section, value);
+      updateDrafts(next);
+      if (bank?.connected) {
+        queuePreview(next[memory] ?? patchEdit(memory));
+      }
     },
-    [memory, original, disabled, updateDrafts]
+    [bank?.connected, memory, original, disabled, queuePreview, updateDrafts]
   );
   const editMemoryControl = useCallback(
     (key: string, value: number) => {
@@ -500,10 +567,14 @@ export function useWorkspaceSession() {
     if (!view || disabled || operationInProgress.current || closing.current) {
       return;
     }
+    const replacement = { ...patchEdit(memory), replacement: shared.text };
     updateDrafts({
       ...currentDrafts.current,
-      [memory]: { ...patchEdit(memory), replacement: shared.text },
+      [memory]: replacement,
     });
+    if (bank?.connected) {
+      queuePreview(replacement);
+    }
     setReplacementDetails((current) => ({ ...current, [memory]: { view, irs: shared.irs ?? [] } }));
     setError('');
     setSaved(false);
@@ -529,6 +600,7 @@ export function useWorkspaceSession() {
     setExportPath('');
     setPatchNotice('');
     try {
+      await previewInProgress.current;
       const result = await Service.Save(edits, reordered ?? [], device);
       setRecoveryPath(result.recoveryPath);
       if (result.failure) {
@@ -563,6 +635,7 @@ export function useWorkspaceSession() {
       updateDeviceDraft(emptyDeviceEdit);
       updateOrder(null);
       setSaved(true);
+      setLiveNotice('');
       setPatchNotice(result.warning);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -640,8 +713,12 @@ export function useWorkspaceSession() {
     error,
     saved,
     patchNotice,
+    liveNotice,
     recoveryPath,
     confirmation,
+    closeError,
+    closeWithoutPreviewCleanup,
+    dismissCloseError,
     openFile,
     openRecovery,
     connectDevice,

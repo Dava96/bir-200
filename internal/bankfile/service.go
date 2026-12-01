@@ -99,7 +99,9 @@ func (s *Service) open(path string, readOnly bool) (*Summary, error) {
 		return nil, fmt.Errorf("decode backup: %w", err)
 	}
 
-	s.setSession(&session{path: path, file: file, contents: data, readOnly: readOnly})
+	if err := s.setSession(&session{path: path, file: file, contents: data, readOnly: readOnly}); err != nil {
+		return nil, err
+	}
 	return s.current.summary(), nil
 }
 
@@ -142,8 +144,22 @@ func CloseNeedsApproval(s *Service) bool {
 	return s.closeApprovalRequired.Load()
 }
 
-func (s *Service) ConfirmClose() {
+func (s *Service) ConfirmClose(skipPreviewCleanup bool) error {
+	s.mu.Lock()
+	var err error
+	if s.current != nil && s.current.device != nil {
+		if skipPreviewCleanup {
+			s.current.device.preview = nil
+		} else {
+			err = s.current.device.discardPreview()
+		}
+	}
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	if s.closeApprovalRequired.Swap(false) {
 		application.Get().Quit()
 	}
+	return nil
 }

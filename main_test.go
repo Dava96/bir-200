@@ -39,7 +39,9 @@ func TestMain(m *testing.M) {
 	go func() {
 		var command [1]byte
 		if _, err := os.Stdin.Read(command[:]); err == nil {
-			editor.ConfirmClose()
+			if err := editor.ConfirmClose(false); err != nil {
+				log.Print(err)
+			}
 		}
 	}()
 	run(editor, application.WindowsOptions{

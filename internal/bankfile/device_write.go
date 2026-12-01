@@ -41,9 +41,7 @@ func (s *session) saveDevice(edits []PatchEdit, order []int, settings DeviceSett
 	if err := s.device.port.WriteEditor(ctx, s.file, next, requiredIRSlots); err != nil {
 		return s.device.writeFailure(err)
 	}
-	if err := s.device.port.RefreshSelectedMemory(ctx, s.file.UserPatch, next.UserPatch); err != nil {
-		s.device.refreshWarning = fmt.Sprintf("Front-panel refresh skipped or unverified: %v", err)
-	}
+	s.device.activateWrittenMemory(ctx, s.file, next)
 	s.file = next
 	return nil
 }

@@ -45,6 +45,9 @@ func (s *Service) ImportDeviceBackup(ctx context.Context) (*Summary, error) {
 	if err != nil {
 		return nil, fmt.Errorf("decode backup: %w", err)
 	}
+	if err := s.current.device.discardPreview(); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
 	defer cancel()
 	application.Get().Event.Emit(DeviceRestoreStartedEvent)
@@ -120,6 +123,9 @@ func (s *Service) ImportDeviceWAV(ctx context.Context, slot, channel int) (*Summ
 	if irMetadata(current) != s.current.editorIRMetadata()[slot-1] ||
 		(loaded != nil && !reflect.DeepEqual(current, loaded[slot-1])) {
 		return nil, fmt.Errorf("the selected user IR slot changed. Reload the IR-200 before importing")
+	}
+	if err := device.discardPreview(); err != nil {
+		return nil, err
 	}
 	if err := device.port.ImportWAV(ctx, slot, file.name, file.data, channel); err != nil {
 		return nil, device.writeFailure(err)
