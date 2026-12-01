@@ -5,20 +5,18 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 	"time"
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/pedal"
 )
 
 const livePreviewTimeout = 3 * time.Second
 
 type livePreview struct {
 	original bank.EncodedBlocks
-	applied  bank.EncodedBlocks
-	attempt  bank.EncodedBlocks
-	memory   int
+	change   pedal.LivePatchChange
 }
 
 func (s *Service) PreviewPatch(ctx context.Context, edit PatchEdit) (string, error) {
@@ -38,7 +36,7 @@ func (s *session) previewPatch(ctx context.Context, edit PatchEdit) (string, err
 		return "Reload the IR-200 to resume live preview.", nil
 	}
 	if edit.Replacement != "" {
-		if device.preview != nil && device.preview.memory == edit.Memory {
+		if device.preview != nil && device.preview.change.Memory == edit.Memory {
 			if err := device.discardPreview(); err != nil {
 				return "", err
 			}
@@ -50,14 +48,15 @@ func (s *session) previewPatch(ctx context.Context, edit PatchEdit) (string, err
 		return "", err
 	}
 	if memory != edit.Memory {
-		return fmt.Sprintf("Select memory %03d on the pedal to hear edits.", edit.Memory), nil
+		return fmt.Sprintf("Select memory %03d on the pedal and make an edit to hear this draft.", edit.Memory), nil
 	}
 	index := memory - 1
 	if index < 0 || index >= len(s.file.UserPatch) {
 		return "", fmt.Errorf("memory %03d is outside the loaded patches", memory)
 	}
 	original := s.file.UserPatch[index]
-	if !device.preview.matches(active) && !reflect.DeepEqual(active, original) {
+	previous := device.preview
+	if (previous == nil || !previous.change.Matches(memory, active)) && !reflect.DeepEqual(active, original) {
 		return "Live preview paused because the pedal has unsaved front-panel edits.", nil
 	}
 	data, err := edit.patch(s.file)
@@ -69,64 +68,42 @@ func (s *session) previewPatch(ctx context.Context, edit PatchEdit) (string, err
 		return "", err
 	}
 	if !reflect.DeepEqual(active, target) {
-		device.preview = &livePreview{memory: memory, original: original, applied: active, attempt: target}
-		if err := device.setLivePatch(ctx, memory, active, data.patch); err != nil {
+		device.preview = &livePreview{
+			original: original,
+			change:   pedal.LivePatchChange{Memory: memory, Before: active, Attempted: target},
+		}
+		if err := device.port.ReplaceLive(ctx, memory, active, target); err != nil {
+			if errors.Is(err, pedal.ErrLivePatchChanged) {
+				device.preview = previous
+				return "Live preview paused because the pedal has unsaved front-panel edits.", nil
+			}
 			return "", err
 		}
 	}
 	if reflect.DeepEqual(original, target) {
 		device.preview = nil
 	} else {
-		device.preview = &livePreview{memory: memory, original: original, applied: target}
-	}
-	return "", nil
-}
-
-func (p *livePreview) matches(active bank.EncodedBlocks) bool {
-	if p == nil || len(active) != len(p.applied) {
-		return false
-	}
-	for key, block := range active {
-		if !slices.Equal(block, p.applied[key]) && !slices.Equal(block, p.attempt[key]) {
-			return false
+		device.preview = &livePreview{
+			original: original,
+			change:   pedal.LivePatchChange{Memory: memory, Before: target},
 		}
 	}
-	return true
+	return "", nil
 }
 
 func (d *deviceSession) readLiveBlocks(ctx context.Context) (int, bank.EncodedBlocks, error) {
 	memory, patch, err := d.port.ReadLive(ctx)
 	if err != nil && ctx.Err() == nil {
-		var retryErr error
-		memory, patch, retryErr = d.port.ReadLive(ctx)
-		if retryErr == nil {
-			err = nil
-		} else {
-			err = errors.Join(err, retryErr)
-		}
+		memory, patch, err = d.port.ReadLive(ctx)
 	}
 	if err != nil {
 		return 0, nil, err
 	}
-	if d.preview != nil && d.preview.memory != memory {
+	if d.preview != nil && d.preview.change.Memory != memory {
 		d.preview = nil
 	}
 	blocks, err := patch.Encode()
 	return memory, blocks, err
-}
-
-func (d *deviceSession) setLivePatch(ctx context.Context, memory int, expected bank.EncodedBlocks, target *bank.Patch) error {
-	return d.port.EditLive(ctx, memory, func(patch *bank.Patch) error {
-		active, err := patch.Encode()
-		if err != nil {
-			return err
-		}
-		if !reflect.DeepEqual(active, expected) {
-			return fmt.Errorf("memory %03d changed on the pedal during live preview", memory)
-		}
-		*patch = *target
-		return nil
-	})
 }
 
 func (d *deviceSession) discardPreview() error {
@@ -139,12 +116,10 @@ func (d *deviceSession) discardPreview() error {
 	if err != nil {
 		return fmt.Errorf("discard live preview: %w", err)
 	}
-	if d.preview.matches(active) && !reflect.DeepEqual(active, d.preview.original) {
-		original, err := bank.DecodePatch(d.preview.original)
-		if err != nil {
-			return err
-		}
-		if err := d.setLivePatch(ctx, memory, active, original); err != nil {
+	if d.preview != nil && d.preview.change.Matches(memory, active) && !reflect.DeepEqual(active, d.preview.original) {
+		d.preview.change = pedal.LivePatchChange{Memory: memory, Before: active, Attempted: d.preview.original}
+		err := d.port.ReplaceLive(ctx, memory, active, d.preview.original)
+		if err != nil && !errors.Is(err, pedal.ErrLivePatchChanged) {
 			return fmt.Errorf("discard live preview: %w", err)
 		}
 	}
@@ -152,34 +127,27 @@ func (d *deviceSession) discardPreview() error {
 	return nil
 }
 
-func (d *deviceSession) activateWrittenMemory(ctx context.Context, previous, written *backup.File) error {
-	if reflect.DeepEqual(previous.UserPatch, written.UserPatch) {
-		return nil
+func (d *deviceSession) activateWrittenMemory(ctx context.Context, previous, written *backup.File) {
+	preview := d.preview
+	var change *pedal.LivePatchChange
+	if preview != nil {
+		change = &preview.change
 	}
-	memory, active, err := d.readLiveBlocks(ctx)
-	if err != nil {
-		return err
+	memory, err := d.port.UpdateLiveAfterWrite(ctx, previous.UserPatch, written.UserPatch, change)
+	switch {
+	case errors.Is(err, pedal.ErrLivePatchChanged):
+		d.refreshWarning = fmt.Sprintf("Saved to memory. Memory %03d has unsaved front-panel edits.", memory)
+	case err != nil:
+		d.refreshWarning = fmt.Sprintf("Saved to memory. Live update could not be verified: %v", err)
 	}
-	index := memory - 1
-	if index < 0 || index >= len(previous.UserPatch) || index >= len(written.UserPatch) {
-		return fmt.Errorf("memory %03d is outside the loaded patches", memory)
+	if preview == nil {
+		return
 	}
-	if reflect.DeepEqual(previous.UserPatch[index], written.UserPatch[index]) {
-		return nil
+	index := preview.change.Memory - 1
+	if (memory != 0 && memory != preview.change.Memory) || errors.Is(err, pedal.ErrLivePatchChanged) ||
+		(err == nil && !reflect.DeepEqual(previous.UserPatch[index], written.UserPatch[index])) {
+		d.preview = nil
+		return
 	}
-	if !reflect.DeepEqual(active, written.UserPatch[index]) {
-		if !d.preview.matches(active) && !reflect.DeepEqual(active, previous.UserPatch[index]) {
-			d.preview = nil
-			return fmt.Errorf("memory %03d has unsaved front-panel edits", memory)
-		}
-		patch, err := written.Patch(memory)
-		if err != nil {
-			return err
-		}
-		if err := d.setLivePatch(ctx, memory, active, patch); err != nil {
-			return err
-		}
-	}
-	d.preview = nil
-	return nil
+	preview.original = written.UserPatch[index]
 }

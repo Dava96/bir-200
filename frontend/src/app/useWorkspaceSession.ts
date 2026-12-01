@@ -64,6 +64,7 @@ export function useWorkspaceSession() {
   const [order, setOrder] = useState<number[] | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [closeError, setCloseError] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [exportPath, setExportPath] = useState('');
@@ -81,6 +82,7 @@ export function useWorkspaceSession() {
   const operationInProgress = useRef(false);
   const closeAfterOperation = useRef(false);
   const closing = useRef(false);
+  const closeTrigger = useRef<HTMLElement | null>(null);
 
   const storedPatches = bank?.patches ?? emptyPatches;
   const patches = useMemo<ListedPatch[]>(
@@ -136,23 +138,43 @@ export function useWorkspaceSession() {
     previewInProgress.current = preview();
   }, []);
 
-  const closeApp = useCallback(() => {
+  const closeApp = useCallback((skipPreviewCleanup = false) => {
     if (closing.current) {
       return;
     }
     closing.current = true;
+    setConfirmation(null);
+    setCloseError('');
     pendingPreviews.current.clear();
     void (async () => {
       await previewInProgress.current;
-      await Service.ConfirmClose();
+      await Service.ConfirmClose(skipPreviewCleanup);
     })().catch((cause: unknown) => {
       closing.current = false;
-      setError(errorMessage(cause));
+      setCloseError(errorMessage(cause));
     });
   }, []);
 
+  const closeWithoutPreviewCleanup = useCallback(() => closeApp(true), [closeApp]);
+  const dismissCloseError = useCallback(() => {
+    setCloseError('');
+    const trigger = closeTrigger.current;
+    closeTrigger.current = null;
+    return trigger;
+  }, []);
+
   const requestClose = useCallback(() => {
+    if (closeError || closing.current) {
+      return;
+    }
     const field = document.activeElement;
+    if (
+      field instanceof HTMLElement &&
+      field !== document.body &&
+      !field.closest('[role="dialog"]')
+    ) {
+      closeTrigger.current = field;
+    }
     if (field instanceof HTMLInputElement && field.hasAttribute('data-commit-on-blur')) {
       field.blur();
     }
@@ -167,7 +189,7 @@ export function useWorkspaceSession() {
     } else {
       closeApp();
     }
-  }, [closeApp]);
+  }, [closeApp, closeError]);
 
   useEffect(() => Events.On(BankfileCloseRequested, requestClose), [requestClose]);
 
@@ -263,9 +285,10 @@ export function useWorkspaceSession() {
       setPatchNotice('');
       try {
         await previewInProgress.current;
+        setLiveNotice('');
         let opened: Summary | null = null;
         if (target === 'disconnect') {
-          await Service.DisconnectDevice();
+          setPatchNotice(await Service.DisconnectDevice());
         } else {
           opened =
             typeof target !== 'string'
@@ -277,7 +300,6 @@ export function useWorkspaceSession() {
         }
         generation.current++;
         loadingPatches.current = new Set();
-        setLiveNotice('');
         setBank(opened);
         setBackupRevision((revision) => revision + 1);
         updateDrafts({});
@@ -659,6 +681,9 @@ export function useWorkspaceSession() {
     liveNotice,
     recoveryPath,
     confirmation,
+    closeError,
+    closeWithoutPreviewCleanup,
+    dismissCloseError,
     openFile,
     openRecovery,
     connectDevice,

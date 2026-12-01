@@ -144,11 +144,15 @@ func CloseNeedsApproval(s *Service) bool {
 	return s.closeApprovalRequired.Load()
 }
 
-func (s *Service) ConfirmClose() error {
+func (s *Service) ConfirmClose(skipPreviewCleanup bool) error {
 	s.mu.Lock()
 	var err error
 	if s.current != nil && s.current.device != nil {
-		err = s.current.device.discardPreview()
+		if skipPreviewCleanup {
+			s.current.device.preview = nil
+		} else {
+			err = s.current.device.discardPreview()
+		}
 	}
 	s.mu.Unlock()
 	if err != nil {
