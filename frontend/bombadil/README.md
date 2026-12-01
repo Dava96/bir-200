@@ -89,3 +89,24 @@ be cancelled or confirmed before pasting into a bank with a matching IR.
 The campaign discards every staged change, and the launcher checks
 that the disposable ALB stays byte-for-byte unchanged. Append a trace path
 after the three inputs to replay the same sequence.
+
+## USB IR catalog and deferred reads
+
+Run the USB IR campaign with the same inputs as the patch menu campaign.
+
+```powershell
+node frontend/bombadil/run.mjs --usb-irs <ALB> <Linux Bombadil executable> <CA bundle>
+```
+
+The campaign runs the connected editor against a fixture-backed device in the
+native test app. It uses the same patch and IR fixture as the patch menu
+campaign. The connected editor opens the catalog, assigns an IR in a patch
+draft, cancels Copy Patch with User IRs, and copies settings before requesting
+IR audio. The trace of device calls must show one catalog read, one audio read
+for the chosen slot on confirmed copy, a full IR read when checking for a
+matching slot on paste, and a full backup read on export.
+The export must match the stored fixture byte for byte, including its IR
+payloads. The draft remains pending until the campaign discards it.
+
+The test uses an isolated clipboard and a disposable export path. Append
+the trace path to replay the campaign on a fresh copy.

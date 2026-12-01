@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  copyFileSync,
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -12,9 +19,14 @@ import { chromium } from 'playwright-core';
 import settingsProfiles from './settings-profiles.json' with { type: 'json' };
 
 const args = process.argv.slice(2);
-const campaign = ['--mixed', '--keyboard', '--controls', '--patch-menu', '--settings'].includes(
-  args[0]
-)
+const campaign = [
+  '--mixed',
+  '--keyboard',
+  '--controls',
+  '--patch-menu',
+  '--usb-irs',
+  '--settings',
+].includes(args[0])
   ? args.shift()
   : null;
 const profile = campaign === '--settings' ? args.shift() : null;
@@ -25,6 +37,8 @@ if (campaign === '--settings') {
   );
 }
 const mixed = campaign === '--mixed';
+const usbIRs = campaign === '--usb-irs';
+const prepareIRFixture = usbIRs || campaign === '--patch-menu';
 const [source, bombadil, certificates, replay] = args;
 const specification =
   {
@@ -32,12 +46,13 @@ const specification =
     '--keyboard': 'keyboard.ts',
     '--controls': 'controls.ts',
     '--patch-menu': 'patch-menu.ts',
+    '--usb-irs': 'usb-irs.ts',
     '--settings': 'settings/index.ts',
   }[campaign] ?? 'index.ts';
 assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
 assert(
   source && bombadil && certificates,
-  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls | --patch-menu | --settings <profile>] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls | --patch-menu | --usb-irs | --settings <profile>] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
 );
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -45,6 +60,8 @@ const suite = fileURLToPath(new URL('.', import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), 'bir200-device-bombadil-'));
 const fixture = join(directory, 'settings.alb');
 const executable = join(directory, 'desktop.exe');
+const usbTrace = join(directory, 'usb-reads.log');
+const usbExport = join(directory, 'usb-export.alb');
 let baseline = readFileSync(resolve(source));
 copyFileSync(resolve(source), fixture);
 if (mixed) {
@@ -85,7 +102,7 @@ function run(command, args, capture = false, env = process.env) {
 run('wails3', ['task', 'frontend:build']);
 run('go', ['test', '-c', '-o', executable, '.']);
 
-if (campaign === '--patch-menu') {
+if (prepareIRFixture) {
   run(executable, ['-test.run=^TestPrepareBombadilPatchMenu$'], false, {
     ...process.env,
     BIR200_TEST_ALB: '',
@@ -121,6 +138,8 @@ const app = spawn(executable, [], {
     BIR200_TEST_CDP_PORT: String(port),
     BIR200_TEST_DELAY_PICKER: campaign === '--keyboard' ? '1' : '',
     BIR200_TEST_WEBVIEW_PROFILE: join(directory, 'webview'),
+    BIR200_TEST_USB_IR_READS: usbIRs ? usbTrace : '',
+    BIR200_TEST_USB_EXPORT: usbIRs ? usbExport : '',
   },
 });
 const appExited = once(app, 'exit');
@@ -153,6 +172,14 @@ async function isolateClipboard() {
       await route.fallback();
     } else if (call.method === 0) {
       text = call.args.text;
+      if (usbIRs) {
+        const kind = text.startsWith('BIR-200 Patch with User IRs:')
+          ? 'bundle'
+          : text.startsWith('BIR-200 Patch:')
+            ? 'settings'
+            : 'unknown';
+        appendFileSync(usbTrace, `clipboard:${kind}\n`);
+      }
       await route.fulfill({ body: '' });
     } else {
       await route.fulfill({ body: text });
@@ -164,7 +191,7 @@ let container;
 let control;
 try {
   const url = await waitForApp();
-  if (campaign === '--patch-menu') {
+  if (prepareIRFixture) {
     await isolateClipboard();
   }
   container = run(
@@ -243,6 +270,22 @@ try {
       'The reversible campaign changed the disposable ALB'
     );
     process.stdout.write('Disposable ALB is byte-for-byte unchanged.\n');
+    if (usbIRs) {
+      const reads = readFileSync(usbTrace, 'utf8').trim().split(/\r?\n/);
+      assert.deepEqual(reads, [
+        'catalog',
+        'clipboard:settings',
+        'ir:7',
+        'clipboard:bundle',
+        'all-irs',
+        'backup',
+      ]);
+      assert(
+        readFileSync(usbExport).equals(baseline),
+        'USB export must contain the complete stored backup'
+      );
+      process.stdout.write('USB catalog, deferred slot read, and complete export verified.\n');
+    }
   }
 } finally {
   control?.destroy();
