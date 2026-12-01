@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,16 +30,22 @@ function run(command, args, cwd, capture = false, env = process.env) {
   return result.stdout?.trim();
 }
 
-async function localPort() {
-  const server = createServer();
-  await new Promise((done, reject) => server.once('error', reject).listen(0, '127.0.0.1', done));
-  const { port } = server.address();
-  await new Promise((done, reject) => server.close((error) => (error ? reject(error) : done())));
-  return port;
+async function readDevToolsEndpoint(file) {
+  try {
+    const [port, socket] = (await readFile(file, 'utf8')).trim().split(/\r?\n/);
+    if (/^\d+$/.test(port) && socket?.startsWith('/devtools/browser/')) {
+      return `ws://127.0.0.1:${port}${socket}`;
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw error;
+    }
+  }
 }
 
 async function launch(binary, directory, fixture) {
-  const port = await localPort();
+  const profile = mkdtempSync(join(directory, 'webview-'));
+  const endpointFile = join(profile, 'EBWebView', 'DevToolsActivePort');
   const child = spawn(binary, [], {
     cwd: directory,
     windowsHide: true,
@@ -47,8 +53,8 @@ async function launch(binary, directory, fixture) {
     env: {
       ...process.env,
       BIR200_TEST_ALB: fixture,
-      BIR200_TEST_CDP_PORT: String(port),
-      BIR200_TEST_WEBVIEW_PROFILE: join(directory, 'webview'),
+      BIR200_TEST_CDP_PORT: '0',
+      BIR200_TEST_WEBVIEW_PROFILE: profile,
     },
   });
   const exited = new Promise((done) => child.once('exit', done));
@@ -59,7 +65,9 @@ async function launch(binary, directory, fixture) {
     launchError = error;
   });
   try {
-    const deadline = Date.now() + 20000;
+    const startupTimeout = 45000;
+    const deadline = Date.now() + startupTimeout;
+    let connectionError;
     while (!browser && Date.now() < deadline) {
       if (launchError) {
         throw launchError;
@@ -67,14 +75,21 @@ async function launch(binary, directory, fixture) {
       if (child.exitCode !== null) {
         throw new Error(`Wails exited with ${child.exitCode}`);
       }
-      try {
-        browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 750 });
-      } catch {
+      const endpoint = await readDevToolsEndpoint(endpointFile);
+      if (endpoint) {
+        try {
+          browser = await chromium.connectOverCDP(endpoint, { timeout: 5000 });
+        } catch (error) {
+          connectionError = error;
+        }
+      }
+      if (!browser) {
         await delay(125);
       }
     }
     if (!browser) {
-      throw new Error('Could not reach the Wails WebView');
+      const detail = connectionError?.message ?? `no DevTools endpoint at ${endpointFile}`;
+      throw new Error(`WebView2 startup timed out after ${startupTimeout / 1000}s: ${detail}`);
     }
     const [context] = browser.contexts();
     assert(context, 'The Wails WebView did not expose a browser context');

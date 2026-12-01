@@ -1,4 +1,4 @@
-name: Patch round-trip tests
+name: ALB save and reopen tests
 
 on:
   pull_request:
@@ -29,6 +29,7 @@ permissions:
 
 jobs:
   roundtrip:
+    name: ${{ inputs.hardware && 'IR-200 write, readback, and restore' || format('ALB save and reopen ({0})', matrix.domain) }}
     if: >-
       github.actor != 'dependabot[bot]' &&
       (github.event_name != 'pull_request' ||
@@ -102,11 +103,11 @@ jobs:
           go env GOPATH | ForEach-Object { Join-Path $_ bin } >> $env:GITHUB_PATH
           npm --prefix frontend ci
 
-      - name: Run native round trip
+      - name: Save and reopen ALB backups in BIR-200
         if: '!inputs.hardware'
         run: wails3 task test:roundtrip
 
-      - name: Run native round trips on the connected IR-200
+      - name: Verify ALB edits and restore the connected IR-200
         if: inputs.hardware
         env:
           CGO_ENABLED: '1'
