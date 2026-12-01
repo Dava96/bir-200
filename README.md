@@ -4,6 +4,7 @@
 [![Build Windows](https://github.com/Dava96/bir-200/actions/workflows/build-windows.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/build-windows.yml)
 [![Build macOS](https://github.com/Dava96/bir-200/actions/workflows/build-macos.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/build-macos.yml)
 [![Bombadil desktop tests](https://github.com/Dava96/bir-200/actions/workflows/bombadil.yml/badge.svg?branch=main)](https://github.com/Dava96/bir-200/actions/workflows/bombadil.yml)
+[![Discord](https://img.shields.io/badge/Discord-BIR--200%20Community-5865F2?logo=discord&logoColor=white)](https://discord.gg/ZVdCc2Mm6f)
 
 BIR-200 is an independent desktop editor and patch librarian for the BOSS IR-200. Edit patches and device settings in an `.alb` backup or on a pedal connected by USB. The desktop app manages editing sessions and uses [BIR-200 Core](https://github.com/Dava96/bir-200-core) to read, validate, and write backups and device data.
 
