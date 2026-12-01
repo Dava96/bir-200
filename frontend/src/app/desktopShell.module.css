@@ -238,6 +238,8 @@
 
 .editorStatus output:empty {
   position: absolute;
+  width: 1px;
+  height: 1px;
 }
 
 .focusRing:focus-visible {

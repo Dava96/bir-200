@@ -251,16 +251,14 @@ export function DesktopShell() {
             {error}
           </Alert>
         ) : null}
-        <VisuallyHidden component="output" aria-live="polite" aria-atomic="true">
-          {operationStatus}
-        </VisuallyHidden>
-        <VisuallyHidden component="output" aria-live="polite" aria-atomic="true">
-          {patchNotice}
-        </VisuallyHidden>
         <div className={styles.editorStatus}>
-          <output aria-hidden="true">{operationStatus}</output>
+          <output aria-live="polite" aria-atomic="true">
+            {operationStatus}
+          </output>
           {operation === 'connect' ? <DeviceLoadProgress /> : null}
-          <output aria-hidden="true">{patchNotice}</output>
+          <output aria-live="polite" aria-atomic="true">
+            {patchNotice}
+          </output>
           <output>
             {deviceDirty
               ? 'Unsaved device settings'
