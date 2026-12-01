@@ -21,7 +21,12 @@
 }
 
 .cabSelect {
-  max-width: 620px;
+  align-items: start;
+  max-width: 680px;
+}
+
+.cabSelect > label {
+  padding-top: 8px;
 }
 
 .editSection h3 {

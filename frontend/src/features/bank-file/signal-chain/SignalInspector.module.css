@@ -26,6 +26,10 @@
   flex: 1 1 155px;
 }
 
+.ambienceChoices {
+  align-items: start;
+}
+
 .band {
   align-items: end;
   flex: 1 1 268px;

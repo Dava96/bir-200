@@ -21,7 +21,12 @@
 }
 
 .ampModel {
+  align-items: start;
   max-width: 470px;
+}
+
+.ampModel > label {
+  padding-top: 8px;
 }
 
 .threeColumns {

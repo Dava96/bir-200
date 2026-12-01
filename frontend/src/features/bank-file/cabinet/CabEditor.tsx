@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Select, Switch } from '@mantine/core';
+import { Switch } from '@mantine/core';
 import type {
   CabOption,
   CabChannel,
@@ -8,9 +8,12 @@ import type {
 import { useDisplayPreferences } from '../../../app/displayPreferences';
 import { ParameterInput } from '../../../components/ParameterInput';
 import { cabinetModes, SignalChoice } from '../signal-chain/SignalChoice';
+import { SoundSelect } from '../SoundSelect';
+import { cabinetDescription } from './cabinetDescriptions';
 import styles from './CabEditor.module.css';
 
 const emptyOptions: CabOption[] = [];
+const cabinetLabel = 'Cabinet / IR';
 
 type Props = {
   cab: CabSettings;
@@ -28,13 +31,23 @@ function selectOptions(options: CabOption[], current: CabSettings['a']['selectio
     group,
     items: options
       .filter((option) => option.group === group)
-      .map(({ value, label }) => ({ value: String(value), label, disabled: false })),
+      .map((option) => ({
+        value: String(option.value),
+        label: option.label,
+        disabled: false,
+        description: cabinetDescription(option),
+      })),
   }));
   if (!options.some(({ value }) => value === current)) {
     data.unshift({
       group: 'Current selection',
       items: [
-        { value: String(current), label: `Cabinet / IR ${current} unavailable`, disabled: true },
+        {
+          value: String(current),
+          label: `Cabinet / IR ${current} unavailable`,
+          disabled: true,
+          description: undefined,
+        },
       ],
     });
   }
@@ -89,9 +102,10 @@ export function CabEditor({
         />
       </div>
       <div className={`${styles.inlineControl} ${styles.cabSelect}`}>
-        <label htmlFor="cab-selection">Cabinet / IR</label>
-        <Select
+        <label htmlFor="cab-selection">{cabinetLabel}</label>
+        <SoundSelect
           id="cab-selection"
+          aria-label={cabinetLabel}
           value={String(settings.selection)}
           data={data}
           searchable

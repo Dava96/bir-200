@@ -9,6 +9,7 @@ import {
   Position,
   SignalMode,
 } from '../../../../bindings/github.com/Dava96/bir-200-core/sendreturn/models';
+import { SoundSelect } from '../SoundSelect';
 
 export const loopPositions = [
   { value: Position.PreCab, label: 'Pre Cab' },
@@ -40,14 +41,19 @@ export const ambienceModes = [
   { value: Mode.DualMono, label: 'Dual Mono' },
 ];
 
+// BOSS IR-200 Sound List, p. 7: https://static.roland.com/assets/media/pdf/IR-200_SoundList_eng02_W.pdf
 export const ambienceTypes = [
-  { value: ReverbType.Thru, label: 'Thru' },
-  { value: ReverbType.Room, label: 'Room' },
-  { value: ReverbType.Studio, label: 'Studio' },
-  { value: ReverbType.Hall, label: 'Hall' },
+  { value: ReverbType.Thru, label: 'Thru', description: 'Bypasses ambience.' },
+  { value: ReverbType.Room, label: 'Room', description: 'Warm indoor room reverb.' },
+  {
+    value: ReverbType.Studio,
+    label: 'Studio',
+    description: 'Simulates a distant mic for depth with less emphasis on room reverb.',
+  },
+  { value: ReverbType.Hall, label: 'Hall', description: 'Gentle concert hall reverb.' },
 ];
 
-type Option<T extends number> = { value: T; label: string };
+type Option<T extends number> = { value: T; label: string; description?: string };
 
 export function choiceLabel<T extends number>(options: Option<T>[] | null, value: T) {
   return options?.find((option) => option.value === value)?.label;
@@ -69,7 +75,12 @@ export function SignalChoice<T extends number>({
   onChange,
 }: ChoiceProps<T>) {
   const data = useMemo(
-    () => options.map(({ value, label }) => ({ value: String(value), label })),
+    () =>
+      options.map(({ value, label, description }) => ({
+        value: String(value),
+        label,
+        description,
+      })),
     [options]
   );
   const selectOption = useCallback(
@@ -82,8 +93,9 @@ export function SignalChoice<T extends number>({
     [onChange, options]
   );
 
+  const Choice = options.some(({ description }) => description) ? SoundSelect : Select;
   return (
-    <Select
+    <Choice
       label={label}
       data={data}
       value={String(value)}
