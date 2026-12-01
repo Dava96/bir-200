@@ -39,6 +39,10 @@
   margin-top: 6px;
 }
 
+.screen .sectionPicker {
+  display: none;
+}
+
 .tabs {
   display: flex;
   flex: 1;
@@ -90,6 +94,42 @@
 
 .tabPanel:focus-visible {
   outline-offset: -2px;
+}
+
+@media (max-width: 540px) {
+  .screen {
+    scroll-padding-block: 8px;
+  }
+
+  .screen .sectionPicker {
+    display: block;
+    flex: none;
+    margin-bottom: 12px;
+  }
+
+  .screen .tabList {
+    display: none;
+  }
+
+  .tabs {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .tabPanel {
+    overflow: visible;
+    padding: 4px;
+  }
+}
+
+@media (forced-colors: active) {
+  .tabList .tab[data-active] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+    outline-color: CanvasText;
+  }
 }
 
 .groups {

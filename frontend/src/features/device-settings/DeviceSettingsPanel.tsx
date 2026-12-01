@@ -121,6 +121,13 @@ export function DeviceSettingsPanel({
   const tabs = useMemo(() => settingsTabs(groups ?? []), [groups]);
   const activeTab = tabs.some((tab) => tab.id === selectedTab) ? selectedTab : tabs[0]?.id;
   const activeControlTab = controlTabs.find(({ id }) => id === activeTab);
+  const sectionOptions = useMemo(
+    () => tabs.map(({ id, title }) => ({ value: id, label: title })),
+    [tabs]
+  );
+  const changeSection = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
+    setSelectedTab(event.currentTarget.value);
+  }, []);
   const input = groups?.find((group) => group.id === 'input');
   const inputFields = input?.fields;
   const profileFields = useMemo(
@@ -232,6 +239,13 @@ export function DeviceSettingsPanel({
           variant="pills"
           orientation="vertical"
         >
+          <NativeSelect
+            className={styles.sectionPicker}
+            label="Device settings section"
+            value={activeTab ?? ''}
+            data={sectionOptions}
+            onChange={changeSection}
+          />
           <Tabs.List className={styles.tabList} aria-label="Device settings sections">
             {tabs.map((tab) => (
               <Tabs.Tab className={styles.tab} key={tab.id} value={tab.id}>
