@@ -35,7 +35,7 @@ Download the latest release for your platform.
 
 | Platform | Latest download |
 | --- | --- |
-| Windows x64 | [Windows executable](https://github.com/Dava96/bir-200/releases/latest) |
+| Windows x64 | [Windows release assets](https://github.com/Dava96/bir-200/releases/latest) |
 | macOS with Apple silicon | [macOS arm64 app](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-macos-arm64.zip) |
 | macOS with Intel | [macOS x64 app](https://github.com/Dava96/bir-200/releases/latest/download/bir-200-macos-amd64.zip) |
 
