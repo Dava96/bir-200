@@ -56,10 +56,10 @@ jobs:
         run: |
           wails3 build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Copy-Item -LiteralPath bin/bir-200.exe -Destination bin/bir-200-windows-amd64.exe
+          Copy-Item -LiteralPath 'bin/BIR-200 Editor.exe' -Destination 'bin/BIR-200-Editor-Windows-x64.exe'
 
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: bir-200-windows-amd64
-          path: bin/bir-200-windows-amd64.exe
+          path: bin/BIR-200-Editor-Windows-x64.exe
           if-no-files-found: error
