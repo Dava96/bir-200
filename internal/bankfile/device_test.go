@@ -3,6 +3,7 @@ package bankfile
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -10,21 +11,32 @@ import (
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/pedal"
 )
 
 type memoryTestPort struct {
 	DevicePort
 	err error
 
-	file   *backup.File
-	active *bank.Patch
-	memory int
-	before *backup.File
-	after  *backup.File
-	writes int
+	file    *backup.File
+	active  *bank.Patch
+	memory  int
+	before  *backup.File
+	after   *backup.File
+	writes  int
+	liveErr error
+	closed  bool
+}
+
+func (p *memoryTestPort) Close() error {
+	p.closed = true
+	return nil
 }
 
 func (p *memoryTestPort) ReadLive(_ context.Context) (int, *bank.Patch, error) {
+	if p.liveErr != nil {
+		return 0, nil, p.liveErr
+	}
 	memory := max(p.memory, 1)
 	if p.active == nil {
 		patch, err := p.file.Patch(memory)
@@ -34,7 +46,7 @@ func (p *memoryTestPort) ReadLive(_ context.Context) (int, *bank.Patch, error) {
 	return memory, &patch, nil
 }
 
-func (p *memoryTestPort) EditLive(ctx context.Context, expected int, edit func(*bank.Patch) error) error {
+func (p *memoryTestPort) ReplaceLive(ctx context.Context, expected int, before, after bank.EncodedBlocks) error {
 	memory, patch, err := p.ReadLive(ctx)
 	if err != nil {
 		return err
@@ -42,11 +54,36 @@ func (p *memoryTestPort) EditLive(ctx context.Context, expected int, edit func(*
 	if memory != expected {
 		return errors.New("memory selected on the pedal changed")
 	}
-	if err := edit(patch); err != nil {
+	active, err := patch.Encode()
+	if err != nil {
 		return err
 	}
-	p.active = patch
-	return nil
+	if !reflect.DeepEqual(active, before) {
+		return pedal.ErrLivePatchChanged
+	}
+	p.active, err = bank.DecodePatch(after)
+	return err
+}
+
+func (p *memoryTestPort) UpdateLiveAfterWrite(ctx context.Context, previous, written []bank.EncodedBlocks, change *pedal.LivePatchChange) (int, error) {
+	memory, patch, err := p.ReadLive(ctx)
+	if err != nil {
+		return memory, err
+	}
+	index := memory - 1
+	if reflect.DeepEqual(previous[index], written[index]) {
+		return memory, nil
+	}
+	active, err := patch.Encode()
+	if err != nil {
+		return memory, err
+	}
+	if !reflect.DeepEqual(active, previous[index]) &&
+		!reflect.DeepEqual(active, written[index]) && !change.Matches(memory, active) {
+		return memory, pedal.ErrLivePatchChanged
+	}
+	p.active, err = bank.DecodePatch(written[index])
+	return memory, err
 }
 
 func (p *memoryTestPort) WriteEditor(_ context.Context, before, after *backup.File, _ []int) error {
@@ -95,6 +132,37 @@ func TestDeviceWriteReportsRefreshWarningWithoutFailingSave(t *testing.T) {
 	}
 	if got := result.Patches[0].Name; got != name || s.file != port.after || s.device.needsReload {
 		t.Fatalf("unexpected saved name or session state: %q", got)
+	}
+}
+
+func TestDeviceWriteStillSavesWhenLiveReadFails(t *testing.T) {
+	s, _ := testSession(t)
+	port := &memoryTestPort{file: s.file, liveErr: errors.New("edit buffer did not reply")}
+	s.device = &deviceSession{port: port}
+	editor := &Service{current: s}
+	name := "Desktop edit"
+	result, err := editor.Save([]PatchEdit{{Memory: 1, Name: &name}}, nil, DeviceSettingsEdit{})
+	if err != nil || result.Failure != "" || !strings.Contains(result.Warning, "edit buffer did not reply") || port.writes != 1 {
+		t.Fatalf("expected successful save with warning, got %+v, %v and %d writes", result, err, port.writes)
+	}
+}
+
+func TestDisconnectWithUnreachablePreview(t *testing.T) {
+	s, _ := testSession(t)
+	port := &memoryTestPort{file: s.file}
+	s.device = &deviceSession{port: port}
+	editor := &Service{current: s}
+	name := "Desktop edit"
+	if _, err := editor.PreviewPatch(t.Context(), PatchEdit{Memory: 1, Name: &name}); err != nil {
+		t.Fatal(err)
+	}
+	port.liveErr = errors.New("USB connection lost")
+	if err := editor.ConfirmClose(false); err == nil || !strings.Contains(err.Error(), "USB connection lost") {
+		t.Fatalf("expected preview cleanup failure, got %v", err)
+	}
+	if warning := editor.DisconnectDevice(); !strings.Contains(warning, "live preview could not be cleared") ||
+		editor.current != nil || !port.closed {
+		t.Fatalf("disconnect warning %q, connected %t, closed %t", warning, editor.current != nil, port.closed)
 	}
 }
 

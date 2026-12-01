@@ -32,7 +32,8 @@ type DevicePort interface {
 	ReadUserIR(context.Context, int) (ir.Slot, error)
 	ReadUserIRs(context.Context) ([]ir.Slot, error)
 	ReadLive(context.Context) (int, *bank.Patch, error)
-	EditLive(context.Context, int, func(*bank.Patch) error) error
+	ReplaceLive(context.Context, int, bank.EncodedBlocks, bank.EncodedBlocks) error
+	UpdateLiveAfterWrite(context.Context, []bank.EncodedBlocks, []bank.EncodedBlocks, *pedal.LivePatchChange) (int, error)
 	RestoreBackup(context.Context, *backup.File) error
 	WriteEditor(context.Context, *backup.File, *backup.File, []int) error
 	ImportWAV(context.Context, int, string, []byte, int) error
@@ -144,11 +145,16 @@ func (s *Service) loadDevice(ctx context.Context, device *deviceSession, progres
 	return s.current.summary(), nil
 }
 
-func (s *Service) DisconnectDevice() error {
+func (s *Service) DisconnectDevice() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current != nil && s.current.device != nil {
-		return s.setSession(nil)
+	if s.current == nil || s.current.device == nil {
+		return ""
 	}
-	return nil
+	if err := s.setSession(nil); err != nil {
+		_ = s.current.device.port.Close()
+		s.current = nil
+		return fmt.Sprintf("Disconnected. The live preview could not be cleared: %v. Reselect the memory on the IR-200 to load its stored settings.", err)
+	}
+	return ""
 }
