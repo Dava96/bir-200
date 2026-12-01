@@ -38,7 +38,7 @@ const operationLabel = {
   recovery: 'Opening recovery copy',
   connect: 'Reading the IR-200 over USB…',
   disconnect: 'Disconnecting the IR-200…',
-  import: 'Restoring the backup to the IR-200…',
+  import: 'Choosing a backup to restore…',
   export: 'Exporting a backup from the IR-200…',
   wav: 'Importing an impulse response to the IR-200…',
   'choose-wav': 'Choosing a WAV impulse response…',
@@ -71,6 +71,9 @@ export function DesktopShell() {
     dirty,
     disabled,
     operation,
+    deviceLoadPercent,
+    restoreStartedAt,
+    closePending,
     error,
     saved,
     patchNotice,
@@ -101,17 +104,21 @@ export function DesktopShell() {
       ? connected
         ? 'Writing to the IR-200…'
         : 'Saving backup'
-      : operation
-        ? operationLabel[operation]
-        : exportPath
-          ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
-          : bank?.readOnly
-            ? 'Recovery copy · read-only'
-            : saved
-              ? connected
-                ? 'Written to IR-200'
-                : 'File saved'
-              : '';
+      : operation === 'import' && deviceLoadPercent !== null
+        ? 'Backup restored. Reading the IR-200…'
+        : operation === 'import' && restoreStartedAt !== null
+          ? 'Writing and verifying the backup on the IR-200…'
+          : operation
+            ? operationLabel[operation]
+            : exportPath
+              ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
+              : bank?.readOnly
+                ? 'Recovery copy · read-only'
+                : saved
+                  ? connected
+                    ? 'Written to IR-200'
+                    : 'File saved'
+                  : '';
   const confirmationAction = {
     file: 'Opening another backup',
     recovery: 'Opening the recovery copy',
@@ -264,7 +271,15 @@ export function DesktopShell() {
           <output aria-live="polite" aria-atomic="true">
             {operationStatus}
           </output>
-          {operation === 'connect' ? <DeviceLoadProgress /> : null}
+          {operation === 'connect' ||
+          (operation === 'import' && (restoreStartedAt !== null || deviceLoadPercent !== null)) ? (
+            <DeviceLoadProgress
+              key={operation}
+              percent={operation === 'connect' ? (deviceLoadPercent ?? 0) : deviceLoadPercent}
+              restoreStartedAt={restoreStartedAt}
+            />
+          ) : null}
+          <output>{closePending ? 'BIR-200 will close when this operation finishes.' : ''}</output>
           <output aria-live="polite" aria-atomic="true">
             {patchNotice}
           </output>

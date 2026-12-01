@@ -50,10 +50,11 @@ func (s *Service) ImportDeviceBackup(ctx context.Context) (*Summary, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
 	defer cancel()
+	application.Get().Event.Emit(DeviceRestoreStartedEvent)
 	if err := s.current.device.restore(ctx, file); err != nil {
 		return nil, err
 	}
-	opened, err := s.loadDevice(ctx, s.current.device, nil)
+	opened, err := s.loadDevice(ctx, s.current.device, deviceLoadProgress())
 	if err != nil {
 		s.current.device.needsReload = true
 		return nil, fmt.Errorf("backup restored. Reload the IR-200: %w", err)

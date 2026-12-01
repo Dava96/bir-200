@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Events } from '@wailsio/runtime';
-import { BankfileCloseRequested } from '../../bindings/events';
+import {
+  BankfileCloseRequested,
+  BankfileDeviceLoadProgress,
+  BankfileDeviceRestoreStarted,
+} from '../../bindings/events';
 import {
   Service,
   type CabOption,
@@ -63,6 +67,9 @@ export function useWorkspaceSession() {
   const [deviceDraft, setDeviceDraft] = useState(emptyDeviceEdit);
   const [order, setOrder] = useState<number[] | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
+  const [deviceLoadPercent, setDeviceLoadPercent] = useState<number | null>(null);
+  const [restoreStartedAt, setRestoreStartedAt] = useState<number | null>(null);
+  const [closePending, setClosePending] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [closeError, setCloseError] = useState('');
   const [error, setError] = useState('');
@@ -180,6 +187,7 @@ export function useWorkspaceSession() {
     }
     if (operationInProgress.current) {
       closeAfterOperation.current = true;
+      setClosePending(true);
     } else if (
       currentOrder.current ||
       Object.keys(currentDrafts.current).length > 0 ||
@@ -193,14 +201,19 @@ export function useWorkspaceSession() {
 
   useEffect(() => Events.On(BankfileCloseRequested, requestClose), [requestClose]);
 
-  const finishOperation = useCallback(() => {
-    operationInProgress.current = false;
-    setOperation(null);
-    if (closeAfterOperation.current) {
+  const finishOperation = useCallback(
+    (allowQueuedClose = true) => {
+      operationInProgress.current = false;
+      setOperation(null);
+      const shouldClose = closeAfterOperation.current && allowQueuedClose;
       closeAfterOperation.current = false;
-      requestClose();
-    }
-  }, [requestClose]);
+      setClosePending(false);
+      if (shouldClose) {
+        requestClose();
+      }
+    },
+    [requestClose]
+  );
 
   const updateDrafts = useCallback((next: PatchDrafts) => {
     currentDrafts.current = next;
@@ -283,6 +296,22 @@ export function useWorkspaceSession() {
       setOperation(source);
       setError('');
       setPatchNotice('');
+      setDeviceLoadPercent(null);
+      setRestoreStartedAt(null);
+      const stopLoadProgress =
+        source === 'connect' || source === 'import'
+          ? Events.On(BankfileDeviceLoadProgress, ({ data }) => {
+              if (data.Total > 0) {
+                const percent = Math.floor((data.Loaded * 100) / data.Total);
+                setDeviceLoadPercent((current) => Math.max(current ?? 0, percent));
+              }
+            })
+          : undefined;
+      const stopRestoreStarted =
+        source === 'import'
+          ? Events.On(BankfileDeviceRestoreStarted, () => setRestoreStartedAt(performance.now()))
+          : undefined;
+      let allowQueuedClose = true;
       try {
         await previewInProgress.current;
         setLiveNotice('');
@@ -322,8 +351,11 @@ export function useWorkspaceSession() {
         }
       } catch (cause) {
         setError(errorMessage(cause));
+        allowQueuedClose = source !== 'import';
       } finally {
-        finishOperation();
+        stopLoadProgress?.();
+        stopRestoreStarted?.();
+        finishOperation(allowQueuedClose);
       }
     },
     [finishOperation, loadPatch, updateDeviceDraft, updateDrafts, updateOrder]
@@ -675,6 +707,9 @@ export function useWorkspaceSession() {
     dirty,
     disabled,
     operation,
+    deviceLoadPercent,
+    restoreStartedAt,
+    closePending,
     error,
     saved,
     patchNotice,
