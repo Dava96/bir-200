@@ -14,7 +14,14 @@ export type LoopRoute = {
 
 const sendPort = 22;
 const monoReturn = 75;
+const monoReturns = [monoReturn];
 const stereoReturns = [60, 87];
+const portStyles = Object.fromEntries(
+  [sendPort, ...monoReturns, ...stereoReturns].map((port) => [
+    port,
+    { '--jack-x': `${port}%` } as CSSProperties,
+  ])
+);
 
 export function describeLoop({ enabled, direct, stereoReturn, output }: LoopRoute) {
   if (!enabled) {
@@ -32,7 +39,7 @@ export function describeLoop({ enabled, direct, stereoReturn, output }: LoopRout
 }
 
 export function EffectsLoopWiring({ enabled, direct, stereoReturn, input, output }: LoopRoute) {
-  const returnPorts = stereoReturn ? stereoReturns : [monoReturn];
+  const returnPorts = stereoReturn ? stereoReturns : monoReturns;
   const sendPath =
     input === 'dual' ? `M0 25 H10 V75 H0 M10 50 H${sendPort} V100` : `M0 50 H${sendPort} V100`;
   const dryPath =
@@ -85,14 +92,14 @@ export function EffectsLoopWiring({ enabled, direct, stereoReturn, input, output
         <span className={styles.externalCables}>
           <span
             className={styles.loopConnection}
-            style={{ '--jack-x': `${sendPort}%` } as CSSProperties}
+            style={portStyles[sendPort]}
             data-direction="out"
           />
           {returnPorts.map((port) => (
             <span
               key={port}
               className={styles.loopConnection}
-              style={{ '--jack-x': `${port}%` } as CSSProperties}
+              style={portStyles[port]}
               data-direction="in"
             />
           ))}

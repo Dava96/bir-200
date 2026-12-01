@@ -1,4 +1,12 @@
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { NumberInput, type NumberInputProps } from '@mantine/core';
 import styles from './BoundedNumberInput.module.css';
 
@@ -38,7 +46,7 @@ export function BoundedNumberInput({
   const input = useRef<HTMLInputElement>(null);
   const errorId = useId();
   const invalid = current?.invalid;
-  const errorProps: NumberInputProps['errorProps'] = { id: errorId, role: 'alert' };
+  const errorProps = useMemo(() => ({ id: errorId, role: 'alert' }), [errorId]);
   const range = `${min.toFixed(decimalScale)}–${max.toFixed(decimalScale)}`;
   const message =
     step === 1 && decimalScale === 0
@@ -51,11 +59,14 @@ export function BoundedNumberInput({
     }
   }, [errorId, invalid]);
 
-  function changeEntry(next: number | string) {
-    setEntry({ base: value, text: String(next), invalid: false });
-  }
+  const changeEntry = useCallback(
+    (next: number | string) => {
+      setEntry({ base: value, text: String(next), invalid: false });
+    },
+    [value]
+  );
 
-  function commitEntry() {
+  const commitEntry = useCallback(() => {
     if (!current) {
       return;
     }
@@ -76,15 +87,18 @@ export function BoundedNumberInput({
     if (next !== value) {
       onChange(next);
     }
-  }
+  }, [current, decimalScale, min, max, step, value, onChange]);
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === 'Enter') {
-      commitEntry();
-    } else if (event.key === 'Escape' && current) {
-      setEntry(null);
-    }
-  }
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.key === 'Enter') {
+        commitEntry();
+      } else if (event.key === 'Escape' && current) {
+        setEntry(null);
+      }
+    },
+    [commitEntry, current]
+  );
 
   return (
     <NumberInput

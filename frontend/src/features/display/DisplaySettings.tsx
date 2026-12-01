@@ -55,7 +55,12 @@ function CustomAccent() {
     [setCustomAccent]
   );
 
-  async function pickScreenColour() {
+  const changeTypedColour = useCallback((value: string) => {
+    setTypedColour(value);
+    setScreenPickStatus('');
+  }, []);
+
+  const pickScreenColour = useCallback(async () => {
     setScreenPickStatus('');
     try {
       const picked = await openEyeDropper();
@@ -66,7 +71,22 @@ function CustomAccent() {
     } catch {
       setScreenPickStatus('No colour picked. Enter a hex value or use Colour picker.');
     }
-  }
+  }, [commitPickerColour, openEyeDropper]);
+
+  const eyeDropper = useMemo(
+    () =>
+      eyeDropperSupported ? (
+        <ActionIcon
+          aria-label="Pick accent colour from the screen"
+          color="gray"
+          variant="subtle"
+          onClick={pickScreenColour}
+        >
+          <EyedropperIcon size={16} aria-hidden />
+        </ActionIcon>
+      ) : undefined,
+    [eyeDropperSupported, pickScreenColour]
+  );
 
   return (
     <Stack gap="xs">
@@ -74,26 +94,12 @@ function CustomAccent() {
         label="Custom accent colour"
         format="hex"
         value={pickerColour ?? typedColour ?? customAccent}
-        onChange={(value) => {
-          setTypedColour(value);
-          setScreenPickStatus('');
-        }}
+        onChange={changeTypedColour}
         onChangeEnd={setCustomAccent}
         onBlur={resetTypedColour}
         withPicker={false}
         withEyeDropper={false}
-        rightSection={
-          eyeDropperSupported ? (
-            <ActionIcon
-              aria-label="Pick accent colour from the screen"
-              color="gray"
-              variant="subtle"
-              onClick={pickScreenColour}
-            >
-              <EyedropperIcon size={16} aria-hidden />
-            </ActionIcon>
-          ) : undefined
-        }
+        rightSection={eyeDropper}
       />
       <output className="display-picker-status">{screenPickStatus}</output>
       <details className="display-picker">

@@ -1,4 +1,4 @@
-import { Activity, useEffect, useRef, useState } from 'react';
+import { Activity, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
@@ -76,26 +76,33 @@ export function DesktopShell() {
     }
   }, [confirmation, operation]);
 
-  function handleOpenFile() {
+  const handleOpenFile = useCallback(() => {
     const trigger = document.activeElement;
     returnFocus.current =
       trigger instanceof HTMLElement && trigger !== document.body
         ? trigger
         : openBackupButton.current;
     openFile();
-  }
+  }, [openFile]);
 
-  function handleOpenRecovery() {
+  const handleOpenRecovery = useCallback(() => {
     closeRecovery();
     recoveryButton.current?.focus();
     returnFocus.current = recoveryButton.current;
     openRecovery();
-  }
+  }, [closeRecovery, openRecovery]);
 
-  function handleSave() {
+  const handleSave = useCallback(() => {
     returnFocus.current = saveBackupButton.current;
     void save();
-  }
+  }, [save]);
+
+  const selectScreen = useCallback((event: MouseEvent<HTMLButtonElement>) => {
+    const destination = destinations.find(({ id }) => id === event.currentTarget.value);
+    if (destination) {
+      setScreen(destination.id);
+    }
+  }, []);
 
   return (
     <AppShell className={styles.shell} header={header}>
@@ -210,7 +217,8 @@ export function DesktopShell() {
                   variant={screen === id ? 'light' : 'subtle'}
                   aria-label={label}
                   aria-current={screen === id ? 'page' : undefined}
-                  onClick={() => setScreen(id)}
+                  value={id}
+                  onClick={selectScreen}
                 >
                   <Icon size={21} aria-hidden />
                 </ActionIcon>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ChangeEvent, useCallback, useMemo, useState } from 'react';
 import {
   Button,
   NativeSelect,
@@ -90,33 +90,50 @@ function SettingField({
   field,
   value,
   disabled,
-  onChange,
+  onFieldChange,
 }: {
   field: DeviceSettingsField;
   value: number;
   disabled: boolean;
-  onChange: (value: number) => void;
+  onFieldChange: Props['onFieldChange'];
 }) {
+  const { key, value: original, choices } = field;
+  const data = useMemo(
+    () => choices?.map(({ value, label }) => ({ value: String(value), label })),
+    [choices]
+  );
+  const onChange = useCallback(
+    (value: number) => onFieldChange(key, original, value),
+    [onFieldChange, key, original]
+  );
+  const changeToggle = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => onChange(Number(event.currentTarget.checked)),
+    [onChange]
+  );
+  const changeChoice = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => onChange(Number(event.currentTarget.value)),
+    [onChange]
+  );
   if (field.toggle) {
     return (
       <Switch
         label={field.label}
         checked={Boolean(value)}
         disabled={disabled}
-        onChange={(event) => onChange(Number(event.currentTarget.checked))}
+        onChange={changeToggle}
       />
     );
   }
-  if (field.choices?.length) {
+  if (data?.length) {
     return (
       <NativeSelect
         inputWrapperOrder={selectOrder}
         label={field.label}
         description={fieldDescriptions[field.key]}
         value={String(value)}
-        data={field.choices.map(({ value, label }) => ({ value: String(value), label }))}
+        data={data}
         disabled={disabled}
-        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        onChange={changeChoice}
       />
     );
   }
@@ -153,7 +170,22 @@ export function DeviceSettingsPanel({
   const tabs = settingsTabs(groups);
   const activeTab = tabs.some((tab) => tab.id === selectedTab) ? selectedTab : tabs[0]?.id;
   const input = groups.find((group) => group.id === 'input');
-  const profileFields = input?.fields?.filter((field) => field.key !== 'inputPreference') ?? [];
+  const inputFields = input?.fields;
+  const profileFields = useMemo(
+    () => inputFields?.filter((field) => field.key !== 'inputPreference') ?? [],
+    [inputFields]
+  );
+  const profileChoices = useMemo(
+    () =>
+      profileFields.map((field) => ({
+        value: field.key,
+        label: field.label.replace(' Level (dB)', ''),
+      })),
+    [profileFields]
+  );
+  const changeProfile = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
+    setSelectedProfile(event.currentTarget.value);
+  }, []);
   const profile = profileFields.find((field) => field.key === selectedProfile) ?? profileFields[0];
   const output = groups.find((group) => group.id === 'output');
   const outputLink =
@@ -167,7 +199,7 @@ export function DeviceSettingsPanel({
         field={field}
         value={draft.values?.[field.key] ?? field.value}
         disabled={disabled || (field.key === 'outputB' && Boolean(outputLink))}
-        onChange={(value) => onFieldChange(field.key, field.value, value)}
+        onFieldChange={onFieldChange}
       />
     ));
   }
@@ -217,11 +249,8 @@ export function DeviceSettingsPanel({
                 label="Setting"
                 description="Select the input profile whose level you want to edit."
                 value={profile.key}
-                data={profileFields.map((field) => ({
-                  value: field.key,
-                  label: field.label.replace(' Level (dB)', ''),
-                }))}
-                onChange={(event) => setSelectedProfile(event.currentTarget.value)}
+                data={profileChoices}
+                onChange={changeProfile}
               />
               {renderFields([profile])}
             </>

@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback } from 'react';
 import { EqualizerIcon } from '@phosphor-icons/react/dist/csr/Equalizer';
 import { LinkSimpleIcon } from '@phosphor-icons/react/dist/csr/LinkSimple';
 import { SpeakerHifiIcon } from '@phosphor-icons/react/dist/csr/SpeakerHifi';
@@ -213,6 +213,24 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
 
 type Wire = [start: number, end: number, part?: 'first' | 'last'];
 
+const channelLabelStyles = Object.fromEntries(
+  lanePositions.dual.map((lane) => [lane, { '--channel-y': `${lane}%` } as CSSProperties])
+);
+const allLanes = [...lanePositions.single, ...lanePositions.dual];
+const wireStyles = Object.fromEntries(
+  allLanes.flatMap((start) =>
+    allLanes.map((end) => [
+      `${start}-${end}`,
+      {
+        '--wire-start': start <= end ? '0%' : '100%',
+        '--wire-end': start >= end ? '0%' : '100%',
+        '--wire-top': `${Math.min(start, end)}%`,
+        '--wire-height': `${Math.abs(start - end)}%`,
+      } as CSSProperties,
+    ])
+  )
+);
+
 function wires(output: Lanes, input: Lanes, part?: Wire[2]): Wire[] {
   const from = lanePositions[output];
   const to = lanePositions[input];
@@ -225,6 +243,14 @@ function wires(output: Lanes, input: Lanes, part?: Wire[2]): Wire[] {
 }
 
 export function SignalChain({ view, options, active, draft, onSelect }: Props) {
+  const selectBlock = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      const { section, channel } = event.currentTarget.dataset;
+      onSelect({ section: section as PatchSection, channel: channel as SignalBlock['channel'] });
+    },
+    [onSelect]
+  );
+
   const stages = routingStages(view, options);
   const output = view.cab ? choiceLabel(cabinetModes, view.cab.outputMode) : undefined;
   return (
@@ -271,7 +297,9 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                       aria-label={`${isLoop ? 'Send/Return, effects loop' : label}, ${detail}${linked ? ', linked' : ''}${dirty ? ', unsaved changes' : ''}`}
                       title={`${label} · ${detail}${linked ? ' · Linked' : ''}${dirty ? ' · Unsaved changes' : ''}`}
                       data-bypassed={bypassed || undefined}
-                      onClick={() => onSelect(block)}
+                      data-section={block.section}
+                      data-channel={block.channel}
+                      onClick={selectBlock}
                     >
                       {loopRoute ? (
                         <>
@@ -325,7 +353,7 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                         <span
                           className={styles.channelLabel}
                           key={lane}
-                          style={{ '--channel-y': `${lane}%` } as CSSProperties}
+                          style={channelLabelStyles[lane]}
                         >
                           {index === 0 ? 'A' : 'B'}
                         </span>
@@ -336,17 +364,7 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                     : wires(output, next.input)
                   ).map(([start, end, part]) => (
                     <span className={styles.wireSegment} data-part={part} key={`${start}-${end}`}>
-                      <span
-                        className={styles.wire}
-                        style={
-                          {
-                            '--wire-start': start <= end ? '0%' : '100%',
-                            '--wire-end': start >= end ? '0%' : '100%',
-                            '--wire-top': `${Math.min(start, end)}%`,
-                            '--wire-height': `${Math.abs(start - end)}%`,
-                          } as CSSProperties
-                        }
-                      />
+                      <span className={styles.wire} style={wireStyles[`${start}-${end}`]} />
                     </span>
                   ))}
                 </div>
