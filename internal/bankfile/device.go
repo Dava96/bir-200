@@ -20,6 +20,7 @@ const deviceTimeout = 5 * time.Minute
 type deviceSession struct {
 	port           DevicePort
 	wav            *pendingWAV
+	preview        *livePreview
 	needsReload    bool
 	refreshWarning string
 }
@@ -30,7 +31,8 @@ type DevicePort interface {
 	ReadEditor(context.Context, func(pedal.EditorProgress)) (*pedal.EditorSnapshot, error)
 	ReadUserIR(context.Context, int) (ir.Slot, error)
 	ReadUserIRs(context.Context) ([]ir.Slot, error)
-	RefreshSelectedMemory(context.Context, []bank.EncodedBlocks, []bank.EncodedBlocks) error
+	ReadLive(context.Context) (int, *bank.Patch, error)
+	EditLive(context.Context, int, func(*bank.Patch) error) error
 	RestoreBackup(context.Context, *backup.File) error
 	WriteEditor(context.Context, *backup.File, *backup.File, []int) error
 	ImportWAV(context.Context, int, string, []byte, int) error
@@ -49,14 +51,18 @@ func NewServiceWithDeviceIO(connect func() (DevicePort, error), chooseExport fun
 	return &Service{connectDevice: connect, chooseExport: chooseExport}
 }
 
-func (s *Service) setSession(next *session) {
+func (s *Service) setSession(next *session) error {
 	if s.current != nil && s.current.device != nil && (next == nil || next.device != s.current.device) {
+		if err := s.current.device.discardPreview(); err != nil {
+			return err
+		}
 		_ = s.current.device.port.Close()
 	}
 	s.current = next
 	if next != nil {
 		s.closeApprovalRequired.Store(true)
 	}
+	return nil
 }
 
 func (s *Service) ServiceShutdown() error {
@@ -65,7 +71,7 @@ func (s *Service) ServiceShutdown() error {
 	if s.current == nil || s.current.device == nil {
 		return nil
 	}
-	err := s.current.device.port.Close()
+	err := errors.Join(s.current.device.discardPreview(), s.current.device.port.Close())
 	s.current = nil
 	return err
 }
@@ -87,6 +93,9 @@ func (s *Service) ConnectDevice(ctx context.Context) (*Summary, error) {
 		application.Get().Event.Emit(DeviceLoadProgressEvent, update)
 	}
 	if s.current != nil && s.current.device != nil {
+		if err := s.current.device.discardPreview(); err != nil {
+			return nil, err
+		}
 		return s.loadDevice(ctx, s.current.device, progress)
 	}
 	connectDevice := connectUSBDevice
@@ -125,18 +134,21 @@ func (s *Service) loadDevice(ctx context.Context, device *deviceSession, progres
 	}
 	device.needsReload = false
 	device.wav = nil
-	s.setSession(&session{
+	if err := s.setSession(&session{
 		device:     device,
 		file:       &backup.File{System: snapshot.System, MIDI: snapshot.MIDI, UserPatch: snapshot.UserPatch},
 		irMetadata: snapshot.UserIRs,
-	})
+	}); err != nil {
+		return nil, err
+	}
 	return s.current.summary(), nil
 }
 
-func (s *Service) DisconnectDevice() {
+func (s *Service) DisconnectDevice() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current != nil && s.current.device != nil {
-		s.setSession(nil)
+		return s.setSession(nil)
 	}
+	return nil
 }
