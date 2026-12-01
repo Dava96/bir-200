@@ -9,7 +9,6 @@ import (
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
-	"github.com/Dava96/bir-200-core/cabinet"
 )
 
 const sharedPatchPrefix = "BIR-200 Patch: "
@@ -67,15 +66,8 @@ func newSharedPatch(patch *bank.Patch, bundle *backup.PatchBundle) (*SharedPatch
 }
 
 func patchUsesUserIR(patch *bank.Patch) bool {
-	cab := patch.Cabinet()
-	a, _ := cab.Selection(cabinet.A)
-	b, _ := cab.Selection(cabinet.B)
-	linked, _ := cab.Linked()
-	return userIRSelection(a) || (!linked && userIRSelection(b))
-}
-
-func userIRSelection(selection cabinet.Selection) bool {
-	return selection >= cabinet.FirstUserImpulseResponse && selection <= cabinet.LastUserImpulseResponse
+	slots, err := patch.Cabinet().ActiveUserIRSlots()
+	return err == nil && slots != [2]int{}
 }
 
 func decodeSharedPatch(text string) (sharedPatchData, error) {
