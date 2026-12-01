@@ -37,7 +37,7 @@ async function readDevToolsEndpoint(file) {
       return `ws://127.0.0.1:${port}${socket}`;
     }
   } catch (error) {
-    if (error.code !== 'ENOENT') {
+    if (error.code !== 'ENOENT' && error.code !== 'EBUSY') {
       throw error;
     }
   }
