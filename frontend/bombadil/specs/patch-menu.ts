@@ -128,11 +128,11 @@ function stepsFor(current) {
     return [
       ...steps,
       press('Enter', async (ui, state) => {
+        const message = `Copied memory ${state.labels[memory]} to the clipboard.`;
         await ui.wait(
           () =>
             Array.from(ui.document.querySelectorAll('output')).some(
-              (entry) =>
-                entry.textContent === `Copied memory ${slot(row(ui, memory))} to the clipboard.`
+              (entry) => entry.textContent === message
             ),
           'clipboard success status'
         );

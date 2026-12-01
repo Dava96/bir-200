@@ -371,7 +371,9 @@ export function useBankFileSession() {
       );
       if (action === 'copy' && shared) {
         await Clipboard.SetText(shared.text);
-        setPatchNotice(`Copied memory ${String(patch.slot).padStart(3, '0')} to the clipboard.`);
+        const name = shared.view?.name || 'Unnamed patch';
+        const slot = String(patch.slot).padStart(3, '0');
+        setPatchNotice(`Copied memory ${slot} ${name} to the clipboard.`);
       }
       return shared;
     } catch (cause) {
