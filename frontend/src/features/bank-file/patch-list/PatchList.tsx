@@ -92,38 +92,63 @@ export function PatchList({
     [matches, onSelect]
   );
 
-  function move(patch: ListedPatch, slot: number) {
-    if (canReorder && slot >= 1 && slot <= patches.length && slot !== patch.slot) {
-      onMove(patch.memory, slot);
-      setAnnouncement(`${patchName(patch)} moved to memory ${memoryLabel(slot)}.`);
-    }
-  }
+  const move = useCallback(
+    (patch: ListedPatch, slot: number) => {
+      if (canReorder && slot >= 1 && slot <= patches.length && slot !== patch.slot) {
+        onMove(patch.memory, slot);
+        setAnnouncement(`${patchName(patch)} moved to memory ${memoryLabel(slot)}.`);
+      }
+    },
+    [canReorder, onMove, patches.length]
+  );
 
-  function dragStart(event: DragEvent<HTMLButtonElement>, patch: ListedPatch) {
-    event.dataTransfer.setData(patchDragType, String(patch.memory));
+  const moveUp = useCallback(() => active && move(active, active.slot - 1), [active, move]);
+  const moveDown = useCallback(() => active && move(active, active.slot + 1), [active, move]);
+
+  const dragStart = useCallback((event: DragEvent<HTMLButtonElement>) => {
+    event.dataTransfer.setData(patchDragType, event.currentTarget.dataset.memory ?? '');
     event.dataTransfer.effectAllowed = 'move';
-  }
+  }, []);
 
-  function dragOver(event: DragEvent<HTMLButtonElement>, slot: number) {
-    if (canReorder && event.dataTransfer.types.includes(patchDragType)) {
+  const dragOver = useCallback(
+    (event: DragEvent<HTMLButtonElement>) => {
+      if (canReorder && event.dataTransfer.types.includes(patchDragType)) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        setDropSlot(Number(event.currentTarget.dataset.slot));
+      }
+    },
+    [canReorder]
+  );
+
+  const drop = useCallback(
+    (event: DragEvent<HTMLButtonElement>) => {
+      if (!canReorder || !event.dataTransfer.types.includes(patchDragType)) {
+        return;
+      }
       event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      setDropSlot(slot);
-    }
-  }
+      const memory = Number(event.dataTransfer.getData(patchDragType));
+      const patch = patches.find((entry) => entry.memory === memory);
+      setDropSlot(null);
+      if (patch) {
+        move(patch, Number(event.currentTarget.dataset.slot));
+      }
+    },
+    [canReorder, move, patches]
+  );
 
-  function drop(event: DragEvent<HTMLButtonElement>, slot: number) {
-    if (!canReorder || !event.dataTransfer.types.includes(patchDragType)) {
-      return;
-    }
-    event.preventDefault();
-    const memory = Number(event.dataTransfer.getData(patchDragType));
-    const patch = patches.find((entry) => entry.memory === memory);
-    setDropSlot(null);
-    if (patch) {
-      move(patch, slot);
-    }
-  }
+  const clearDropSlot = useCallback(() => setDropSlot(null), []);
+  const dragLeave = useCallback(
+    (event: DragEvent<HTMLDivElement>) => {
+      if (
+        !(event.relatedTarget instanceof Node) ||
+        !event.currentTarget.contains(event.relatedTarget)
+      ) {
+        clearDropSlot();
+      }
+    },
+    [clearDropSlot]
+  );
 
   return (
     <aside className={styles.patchList} aria-label="Patches">
@@ -139,7 +164,7 @@ export function PatchList({
             title="Move selected patch up"
             disabled={!canReorder || !active}
             aria-disabled={active?.slot === 1 || undefined}
-            onClick={() => active && move(active, active.slot - 1)}
+            onClick={moveUp}
           >
             <ArrowUpIcon size={15} aria-hidden />
           </ActionIcon>
@@ -151,7 +176,7 @@ export function PatchList({
             title="Move selected patch down"
             disabled={!canReorder || !active}
             aria-disabled={active?.slot === patches.length || undefined}
-            onClick={() => active && move(active, active.slot + 1)}
+            onClick={moveDown}
           >
             <ArrowDownIcon size={15} aria-hidden />
           </ActionIcon>
@@ -167,17 +192,7 @@ export function PatchList({
         disabled={patches.length === 0}
         onChange={changeQuery}
       />
-      <div
-        className={styles.patchRows}
-        onDragLeave={(event) => {
-          if (
-            !(event.relatedTarget instanceof Node) ||
-            !event.currentTarget.contains(event.relatedTarget)
-          ) {
-            setDropSlot(null);
-          }
-        }}
-      >
+      <div className={styles.patchRows} onDragLeave={dragLeave}>
         {matches.map((patch, position) => {
           const dirty = isPatchDirty(patch);
           return (
@@ -185,6 +200,7 @@ export function PatchList({
               key={patch.memory}
               className={styles.patchRow}
               data-memory={patch.memory}
+              data-slot={patch.slot}
               data-position={position}
               data-drop-target={patch.slot === dropSlot || undefined}
               aria-current={patch.memory === selected ? 'true' : undefined}
@@ -192,10 +208,10 @@ export function PatchList({
               tabIndex={patch.memory === tabStop ? 0 : -1}
               disabled={disabled}
               draggable={canReorder}
-              onDragStart={(event) => dragStart(event, patch)}
-              onDragOver={(event) => dragOver(event, patch.slot)}
-              onDrop={(event) => drop(event, patch.slot)}
-              onDragEnd={() => setDropSlot(null)}
+              onDragStart={dragStart}
+              onDragOver={dragOver}
+              onDrop={drop}
+              onDragEnd={clearDropSlot}
               onKeyDown={keyboardSelect}
               onClick={clickPatch}
             >

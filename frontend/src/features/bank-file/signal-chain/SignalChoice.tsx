@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react';
 import { Select } from '@mantine/core';
 import {
   Mode,
@@ -67,19 +68,28 @@ export function SignalChoice<T extends number>({
   disabled,
   onChange,
 }: ChoiceProps<T>) {
+  const data = useMemo(
+    () => options.map(({ value, label }) => ({ value: String(value), label })),
+    [options]
+  );
+  const selectOption = useCallback(
+    (next: string | null) => {
+      const option = options.find((entry) => String(entry.value) === next);
+      if (option) {
+        onChange(option.value);
+      }
+    },
+    [onChange, options]
+  );
+
   return (
     <Select
       label={label}
-      data={options.map((option) => ({ value: String(option.value), label: option.label }))}
+      data={data}
       value={String(value)}
       allowDeselect={false}
       disabled={disabled}
-      onChange={(next) => {
-        const option = options.find((entry) => String(entry.value) === next);
-        if (option) {
-          onChange(option.value);
-        }
-      }}
+      onChange={selectOption}
     />
   );
 }

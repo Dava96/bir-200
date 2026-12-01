@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ChartLineIcon } from '@phosphor-icons/react/dist/csr/ChartLine';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { Alert, Button, Loader, Splitter, type SplitterProps } from '@mantine/core';
@@ -47,15 +47,39 @@ function activeBlock(block: SignalBlock, view: PatchView): SignalBlock {
 }
 
 function PatchInspector({
-  editor,
+  options,
+  disabled,
+  edit,
   view,
   active,
 }: {
-  editor: Editor & { options: NonNullable<Editor['options']> };
+  options: NonNullable<Editor['options']>;
+  disabled: Editor['disabled'];
+  edit: Editor['edit'];
   view: PatchView;
   active: SignalBlock;
 }) {
-  const { options, disabled, edit } = editor;
+  const changeAmp = useCallback(
+    (value: NonNullable<PatchView['amp']>) => edit('amp', value),
+    [edit]
+  );
+  const changeCab = useCallback(
+    (value: NonNullable<PatchView['cab']>) => edit('cab', value),
+    [edit]
+  );
+  const changeNoise = useCallback(
+    (value: NonNullable<PatchView['noise']>) => edit('noise', value),
+    [edit]
+  );
+  const changeLoop = useCallback(
+    (value: NonNullable<PatchView['loop']>) => edit('loop', value),
+    [edit]
+  );
+  const changeEq = useCallback((value: NonNullable<PatchView['eq']>) => edit('eq', value), [edit]);
+  const changeAmbience = useCallback(
+    (value: NonNullable<PatchView['ambience']>) => edit('ambience', value),
+    [edit]
+  );
   const channel = active.channel ?? 'a';
   const props = { options: options.signal, disabled };
   const error =
@@ -82,7 +106,7 @@ function PatchInspector({
           gainMax={options.gainMax}
           levelMax={options.ampLevelMax}
           disabled={disabled}
-          onChange={(amp) => edit('amp', amp)}
+          onChange={changeAmp}
         />
       ) : null;
     case 'cab':
@@ -94,28 +118,22 @@ function PatchInspector({
           levelMax={options.cabLevelMax}
           adjustMax={options.signal.cabAdjustMax}
           disabled={disabled}
-          onChange={(cab) => edit('cab', cab)}
+          onChange={changeCab}
         />
       ) : null;
     case 'noise':
       return view.noise ? (
-        <NoiseEditor {...props} value={view.noise} onChange={(noise) => edit('noise', noise)} />
+        <NoiseEditor {...props} value={view.noise} onChange={changeNoise} />
       ) : null;
     case 'loop':
-      return view.loop ? (
-        <LoopEditor {...props} value={view.loop} onChange={(loop) => edit('loop', loop)} />
-      ) : null;
+      return view.loop ? <LoopEditor {...props} value={view.loop} onChange={changeLoop} /> : null;
     case 'eq':
       return view.eq ? (
-        <EQEditor {...props} value={view.eq} channel={channel} onChange={(eq) => edit('eq', eq)} />
+        <EQEditor {...props} value={view.eq} channel={channel} onChange={changeEq} />
       ) : null;
     case 'ambience':
       return view.ambience ? (
-        <AmbienceEditor
-          {...props}
-          value={view.ambience}
-          onChange={(ambience) => edit('ambience', ambience)}
-        />
+        <AmbienceEditor {...props} value={view.ambience} onChange={changeAmbience} />
       ) : null;
   }
 }
@@ -123,6 +141,7 @@ function PatchInspector({
 function PatchWorkspace({ editor, openFile }: Props) {
   const {
     options,
+    edit,
     selected,
     dirty,
     view,
@@ -153,14 +172,17 @@ function PatchWorkspace({ editor, openFile }: Props) {
   const chainHeight = splitHeight > 0 ? Math.min(preferredHeight, maxChainHeight) : preferredHeight;
   const paneSizes = useMemo<SplitterProps['sizes']>(() => [`${chainHeight}px`, 100], [chainHeight]);
 
-  function updatePaneSizes(sizes: NonNullable<SplitterProps['sizes']>) {
-    const height = Math.round(Number.parseFloat(String(sizes[0])));
-    if (Number.isFinite(height)) {
-      setStoredChainHeight(Math.max(minChainHeight, height));
-    }
-  }
+  const updatePaneSizes = useCallback(
+    (sizes: NonNullable<SplitterProps['sizes']>) => {
+      const height = Math.round(Number.parseFloat(String(sizes[0])));
+      if (Number.isFinite(height)) {
+        setStoredChainHeight(Math.max(minChainHeight, height));
+      }
+    },
+    [setStoredChainHeight]
+  );
 
-  function getSplitterHandleProps() {
+  const getSplitterHandleProps = useCallback(() => {
     return {
       'aria-label': 'Resize signal chain',
       'aria-description': 'Use the Up and Down arrow keys to resize.',
@@ -168,7 +190,10 @@ function PatchWorkspace({ editor, openFile }: Props) {
       'aria-controls': 'patch-signal-chain',
       onDoubleClick: () => setStoredChainHeight(null),
     };
-  }
+  }, [setStoredChainHeight]);
+
+  const changeName = useCallback((name: string) => edit('name', name), [edit]);
+  const toggleResponse = useCallback(() => setShowResponse((visible) => !visible), []);
 
   if (!options || !selected || !nameLimits) {
     return (
@@ -197,7 +222,7 @@ function PatchWorkspace({ editor, openFile }: Props) {
             name={selected.name}
             limits={nameLimits}
             disabled={editor.disabled || !view}
-            onChange={(name) => editor.edit('name', name)}
+            onChange={changeName}
           />
         </h2>
         <output className={styles.unsavedStatus}>{dirty ? 'Unsaved changes' : ''}</output>
@@ -209,7 +234,7 @@ function PatchWorkspace({ editor, openFile }: Props) {
           aria-pressed={showResponse}
           aria-controls="patch-response"
           disabled={!view}
-          onClick={() => setShowResponse((visible) => !visible)}
+          onClick={toggleResponse}
         >
           Response
         </Button>
@@ -276,7 +301,9 @@ function PatchWorkspace({ editor, openFile }: Props) {
           >
             <PatchInspector
               key={selected.memory}
-              editor={{ ...editor, options }}
+              options={options}
+              disabled={editor.disabled}
+              edit={edit}
               view={view}
               active={active}
             />

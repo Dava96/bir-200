@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ChangeEvent, useCallback, useId, useMemo } from 'react';
 import { SegmentedControl, Switch } from '@mantine/core';
 import type {
   AmbienceSettings,
@@ -47,6 +47,8 @@ const graphicGains = [
   ['band16kHz', '16 kHz'],
   ['graphicLevel', 'Level'],
 ] as const;
+const emptyEQParameters: NonNullable<EQSettings['a']['values']> = {};
+const eqBands = ['lowMid', 'highMid'] as const;
 const eqTypes = [
   { value: 'parametric', label: 'Parametric' },
   { value: 'graphic', label: 'Graphic' },
@@ -54,6 +56,14 @@ const eqTypes = [
 
 export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<NoiseSettings>) {
   const { controlStyle } = useDisplayPreferences();
+  const changeThreshold = useCallback(
+    (threshold: number) => onChange({ ...value, threshold }),
+    [onChange, value]
+  );
+  const changeRelease = useCallback(
+    (release: number) => onChange({ ...value, release }),
+    [onChange, value]
+  );
   return (
     <section className={styles.inspector} aria-labelledby="noise-title">
       <h3 id="noise-title">Noise Suppressor</h3>
@@ -65,7 +75,7 @@ export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<
             max={options.noiseMax}
             controlStyle={controlStyle}
             disabled={disabled}
-            onChange={(threshold) => onChange({ ...value, threshold })}
+            onChange={changeThreshold}
           />
           <p className={styles.hint}>0 turns suppression off.</p>
         </div>
@@ -75,7 +85,7 @@ export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<
           max={options.noiseMax}
           controlStyle={controlStyle}
           disabled={disabled}
-          onChange={(release) => onChange({ ...value, release })}
+          onChange={changeRelease}
         />
       </div>
     </section>
@@ -84,6 +94,24 @@ export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<
 
 export function LoopEditor({ value, options, disabled, onChange }: EditorProps<LoopSettings>) {
   const { controlStyle } = useDisplayPreferences();
+  const changeEnabled = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) =>
+      onChange({ ...value, enabled: event.currentTarget.checked }),
+    [onChange, value]
+  );
+  const changePosition = useCallback(
+    (position: number) => onChange({ ...value, position }),
+    [onChange, value]
+  );
+  const changeMode = useCallback((mode: number) => onChange({ ...value, mode }), [onChange, value]);
+  const levelChanges = useMemo(
+    () => ({
+      sendLevel: (sendLevel: number) => onChange({ ...value, sendLevel }),
+      returnLevel: (returnLevel: number) => onChange({ ...value, returnLevel }),
+      adjust: (adjust: number) => onChange({ ...value, adjust }),
+    }),
+    [onChange, value]
+  );
   return (
     <section className={styles.inspector} aria-labelledby="loop-title">
       <div className={styles.inspectorHeading}>
@@ -92,7 +120,7 @@ export function LoopEditor({ value, options, disabled, onChange }: EditorProps<L
           label="Effects loop"
           checked={value.enabled}
           disabled={disabled}
-          onChange={(event) => onChange({ ...value, enabled: event.currentTarget.checked })}
+          onChange={changeEnabled}
         />
       </div>
       <div className={styles.choices}>
@@ -101,14 +129,14 @@ export function LoopEditor({ value, options, disabled, onChange }: EditorProps<L
           options={loopPositions}
           value={value.position}
           disabled={disabled}
-          onChange={(position) => onChange({ ...value, position })}
+          onChange={changePosition}
         />
         <SignalChoice
           label="Mode"
           options={loopModes}
           value={value.mode}
           disabled={disabled}
-          onChange={(mode) => onChange({ ...value, mode })}
+          onChange={changeMode}
         />
       </div>
       <div className={styles.fields}>
@@ -126,7 +154,7 @@ export function LoopEditor({ value, options, disabled, onChange }: EditorProps<L
             max={max}
             controlStyle={controlStyle}
             disabled={disabled}
-            onChange={(next) => onChange({ ...value, [key]: next })}
+            onChange={levelChanges[key]}
           />
         ))}
       </div>
@@ -145,17 +173,53 @@ export function EQEditor({
   const titleId = useId();
   const { controlStyle } = useDisplayPreferences();
   const settings = value[channel];
-  const parameters = settings.values ?? {};
-  const frequencies = (options.eqFrequencies ?? []).map((value) => ({
-    value,
-    label: `${value} Hz`,
-  }));
-  const qFactors = (options.eqQFactors ?? []).map((value) => ({ value, label: String(value) }));
+  const parameters = settings.values ?? emptyEQParameters;
+  const { eqFrequencies, eqQFactors } = options;
+  const frequencies = useMemo(
+    () =>
+      (eqFrequencies ?? []).map((value) => ({
+        value,
+        label: `${value} Hz`,
+      })),
+    [eqFrequencies]
+  );
+  const qFactors = useMemo(
+    () => (eqQFactors ?? []).map((value) => ({ value, label: String(value) })),
+    [eqQFactors]
+  );
   const gains = settings.graphic ? graphicGains : parametricGains;
 
-  function setParameter(key: string, next: number) {
-    onChange({ ...value, [channel]: { ...settings, values: { ...parameters, [key]: next } } });
-  }
+  const changeLinked = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) =>
+      onChange({ ...value, linked: event.currentTarget.checked }),
+    [onChange, value]
+  );
+  const changeEnabled = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) =>
+      onChange({ ...value, [channel]: { ...settings, enabled: event.currentTarget.checked } }),
+    [onChange, value, channel, settings]
+  );
+  const changeType = useCallback(
+    (type: string) =>
+      onChange({ ...value, [channel]: { ...settings, graphic: type === 'graphic' } }),
+    [onChange, value, channel, settings]
+  );
+  const parameterChanges = useMemo(() => {
+    const keys = [
+      ...gains.map(([key]) => key),
+      ...eqBands.flatMap((band) => [`${band}Frequency`, `${band}Q`]),
+    ];
+    return Object.fromEntries(
+      keys.map((key) => [
+        key,
+        (next: number) =>
+          onChange({
+            ...value,
+            [channel]: { ...settings, values: { ...parameters, [key]: next } },
+          }),
+      ])
+    );
+  }, [gains, onChange, value, channel, settings, parameters]);
 
   return (
     <section className={styles.inspector} aria-labelledby={titleId}>
@@ -169,15 +233,13 @@ export function EQEditor({
           description="Use EQ A settings for both channels."
           checked={value.linked}
           disabled={disabled}
-          onChange={(event) => onChange({ ...value, linked: event.currentTarget.checked })}
+          onChange={changeLinked}
         />
         <Switch
           label="Equalizer"
           checked={settings.enabled}
           disabled={disabled}
-          onChange={(event) =>
-            onChange({ ...value, [channel]: { ...settings, enabled: event.currentTarget.checked } })
-          }
+          onChange={changeEnabled}
         />
         <SegmentedControl
           role="radiogroup"
@@ -185,14 +247,12 @@ export function EQEditor({
           data={eqTypes}
           value={settings.graphic ? 'graphic' : 'parametric'}
           disabled={disabled}
-          onChange={(type) =>
-            onChange({ ...value, [channel]: { ...settings, graphic: type === 'graphic' } })
-          }
+          onChange={changeType}
         />
       </div>
       {settings.graphic ? null : (
         <div className={styles.choices}>
-          {(['lowMid', 'highMid'] as const).map((band) => {
+          {eqBands.map((band) => {
             const label = band === 'lowMid' ? 'Low-mid' : 'High-mid';
             const frequency = parameters[`${band}Frequency`];
             const q = parameters[`${band}Q`];
@@ -204,7 +264,7 @@ export function EQEditor({
                     value={frequency}
                     options={frequencies}
                     disabled={disabled}
-                    onChange={(next) => setParameter(`${band}Frequency`, next)}
+                    onChange={parameterChanges[`${band}Frequency`]}
                   />
                 )}
                 {q === undefined ? null : (
@@ -213,7 +273,7 @@ export function EQEditor({
                     value={q}
                     options={qFactors}
                     disabled={disabled}
-                    onChange={(next) => setParameter(`${band}Q`, next)}
+                    onChange={parameterChanges[`${band}Q`]}
                   />
                 )}
               </div>
@@ -233,7 +293,7 @@ export function EQEditor({
               max={options.eqGainMax}
               controlStyle={controlStyle}
               disabled={disabled}
-              onChange={(next) => setParameter(key, next)}
+              onChange={parameterChanges[key]}
             />
           );
         })}
@@ -253,12 +313,23 @@ export function AmbienceEditor({
   const max = options.ambienceMax / millisecondsPerSecond;
   const step = options.ambienceStep / millisecondsPerSecond;
 
-  function changeTime(time: number) {
-    const timeMs = Math.round(time * millisecondsPerSecond);
-    if (timeMs % options.ambienceStep === 0) {
-      onChange({ ...value, timeMs });
-    }
-  }
+  const changeMode = useCallback((mode: number) => onChange({ ...value, mode }), [onChange, value]);
+  const changeType = useCallback((type: number) => onChange({ ...value, type }), [onChange, value]);
+  const changeTone = useCallback((tone: number) => onChange({ ...value, tone }), [onChange, value]);
+  const changeEffectLevel = useCallback(
+    (effectLevel: number) => onChange({ ...value, effectLevel }),
+    [onChange, value]
+  );
+
+  const changeTime = useCallback(
+    (time: number) => {
+      const timeMs = Math.round(time * millisecondsPerSecond);
+      if (timeMs % options.ambienceStep === 0) {
+        onChange({ ...value, timeMs });
+      }
+    },
+    [onChange, options.ambienceStep, value]
+  );
   return (
     <section className={styles.inspector} aria-labelledby="ambience-title">
       <h3 id="ambience-title">Ambience</h3>
@@ -268,14 +339,14 @@ export function AmbienceEditor({
           options={ambienceModes}
           value={value.mode}
           disabled={disabled}
-          onChange={(mode) => onChange({ ...value, mode })}
+          onChange={changeMode}
         />
         <SignalChoice
           label="Type"
           options={ambienceTypes}
           value={value.type}
           disabled={disabled}
-          onChange={(type) => onChange({ ...value, type })}
+          onChange={changeType}
         />
       </div>
       <div className={styles.fields}>
@@ -297,7 +368,7 @@ export function AmbienceEditor({
           max={options.toneMax}
           controlStyle={controlStyle}
           disabled={disabled}
-          onChange={(tone) => onChange({ ...value, tone })}
+          onChange={changeTone}
         />
         <ParameterInput
           label="Effect level"
@@ -305,7 +376,7 @@ export function AmbienceEditor({
           max={options.effectLevelMax}
           controlStyle={controlStyle}
           disabled={disabled}
-          onChange={(effectLevel) => onChange({ ...value, effectLevel })}
+          onChange={changeEffectLevel}
         />
       </div>
     </section>

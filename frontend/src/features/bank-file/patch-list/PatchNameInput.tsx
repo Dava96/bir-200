@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
+import { type ChangeEvent, type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import type { PatchNameLimits } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import styles from '../bankFilePanel.module.css';
 
@@ -30,36 +30,45 @@ export function PatchNameInput({ name, limits, disabled, onChange }: Props) {
     }
   }, []);
 
-  function changeEntry(value: string) {
-    if (
-      value.length > limits.maxLength ||
-      [...value].some((char) => !limits.characters.includes(char))
-    ) {
-      return;
-    }
-    setEntry(value);
-  }
+  const startEditing = useCallback(() => setEntry(name), [name]);
 
-  function commitEntry() {
+  const changeEntry = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const value = event.currentTarget.value;
+      if (
+        value.length > limits.maxLength ||
+        [...value].some((char) => !limits.characters.includes(char))
+      ) {
+        return;
+      }
+      setEntry(value);
+    },
+    [limits]
+  );
+
+  const commitEntry = useCallback(() => {
     if (entry !== null) {
       onChange(entry.replace(/ +$/, ''));
       setEntry(null);
     }
-  }
+  }, [entry, onChange]);
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) {
-      return;
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      returnFocus.current = true;
-      commitEntry();
-    } else if (event.key === 'Escape') {
-      returnFocus.current = true;
-      setEntry(null);
-    }
-  }
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      if (event.nativeEvent.isComposing) {
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        returnFocus.current = true;
+        commitEntry();
+      } else if (event.key === 'Escape') {
+        returnFocus.current = true;
+        setEntry(null);
+      }
+    },
+    [commitEntry]
+  );
 
   if (disabled) {
     return <span>{displayName}</span>;
@@ -71,7 +80,7 @@ export function PatchNameInput({ name, limits, disabled, onChange }: Props) {
       className={styles.patchNameButton}
       type="button"
       aria-label={`Rename patch ${displayName}`}
-      onClick={() => setEntry(name)}
+      onClick={startEditing}
     >
       {displayName}
     </button>
@@ -85,7 +94,7 @@ export function PatchNameInput({ name, limits, disabled, onChange }: Props) {
       maxLength={limits.maxLength}
       size={limits.maxLength}
       placeholder={unnamedPatch}
-      onChange={(event) => changeEntry(event.currentTarget.value)}
+      onChange={changeEntry}
       onBlur={commitEntry}
       onKeyDown={handleKeyDown}
     />
