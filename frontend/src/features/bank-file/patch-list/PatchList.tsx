@@ -24,6 +24,8 @@ import {
 } from '@mantine/core';
 import type { SharedPatch } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import type { ListedPatch, PatchAction, useBankFileSession } from '../useBankFileSession';
+import { memoryLabel, patchName, slotLabel } from './patchLabels';
+import { PatchSetControls } from './PatchSetControls';
 import styles from './PatchList.module.css';
 
 const searchIcon = <MagnifyingGlassIcon className={styles.searchIcon} size={16} aria-hidden />;
@@ -33,13 +35,7 @@ const menuOutsideEvents = ['mousedown', 'touchstart'];
 const confirmationCloseButton = { 'aria-label': 'Close patch confirmation' };
 const actions = ['duplicate', 'copy', 'copy-with-user-irs', 'paste', 'delete'] as const;
 
-export function memoryLabel(memory: number) {
-  return String(memory).padStart(3, '0');
-}
-
-function patchName(patch: ListedPatch) {
-  return patch.name || 'Unnamed patch';
-}
+export { memoryLabel } from './patchLabels';
 
 type Props = {
   patches: ListedPatch[];
@@ -50,6 +46,7 @@ type Props = {
   preparePatch: ReturnType<typeof useBankFileSession>['patchEditor']['preparePatch'];
   canCopyWithUserIRs: (memory: number) => Promise<boolean>;
   replacePatch: ReturnType<typeof useBankFileSession>['patchEditor']['replacePatch'];
+  patchSetActions: React.ComponentProps<typeof PatchSetControls>['actions'];
   disabled: boolean;
   readOnly: boolean;
 };
@@ -60,10 +57,6 @@ type PatchConfirmation = {
   shared: SharedPatch;
 };
 
-function slotLabel(patch: ListedPatch) {
-  return `${memoryLabel(patch.slot)} — ${patchName(patch)}`;
-}
-
 export function PatchList({
   patches,
   selected,
@@ -73,6 +66,7 @@ export function PatchList({
   preparePatch,
   canCopyWithUserIRs,
   replacePatch,
+  patchSetActions,
   disabled,
   readOnly,
 }: Props) {
@@ -357,6 +351,13 @@ export function PatchList({
         value={query}
         disabled={patches.length === 0}
         onChange={changeQuery}
+      />
+      <PatchSetControls
+        patches={patches}
+        selected={selected}
+        actions={patchSetActions}
+        disabled={disabled}
+        readOnly={readOnly}
       />
       <Menu
         opened={menu !== null && !disabled}

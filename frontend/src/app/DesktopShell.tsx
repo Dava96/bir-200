@@ -150,7 +150,13 @@ export function DesktopShell() {
       </AppShell.Header>
       <AppShell.Main className={styles.main}>
         <VisuallyHidden component="output">
-          {operation === 'save' ? 'Saving backup' : operation ? 'Opening backup' : ''}
+          {operation === 'save'
+            ? 'Saving backup'
+            : operation === 'patch-file'
+              ? 'Working with a patch file'
+              : operation
+                ? 'Opening backup'
+                : ''}
         </VisuallyHidden>
         <VisuallyHidden component="output">
           {bank && !bank.readOnly ? `Opened ${bank.name}` : ''}

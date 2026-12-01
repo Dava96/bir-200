@@ -25,7 +25,7 @@ import {
 
 type Source = 'file' | 'recovery';
 type Confirmation = Source | 'close';
-type Operation = Source | 'save';
+type Operation = Source | 'save' | 'patch-file';
 export type PatchAction = 'copy' | 'copy-with-user-irs' | 'paste' | 'duplicate' | 'delete';
 
 const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null, midiMap: {} };
@@ -39,6 +39,10 @@ function hasDeviceEdits(draft: DeviceSettingsEdit) {
     Object.keys(draft.values ?? {}).length > 0 ||
     Object.keys(draft.midiMap ?? {}).length > 0
   );
+}
+
+function pendingReplacements(drafts: PatchDrafts) {
+  return Object.values(drafts).filter((edit): edit is PatchEdit => Boolean(edit?.replacement));
 }
 
 function errorMessage(cause: unknown) {
@@ -396,6 +400,82 @@ export function useBankFileSession() {
     }
   };
 
+  const runPatchFile = async <Result>(action: () => Promise<Result>) => {
+    operationInProgress.current = true;
+    setOperation('patch-file');
+    setError('');
+    setPatchNotice('');
+    try {
+      return await action();
+    } finally {
+      finishOperation();
+    }
+  };
+
+  const exportPatchSet = (memories: number[], includeUserIRs: boolean) => {
+    if (!bank || operationInProgress.current || closing.current) {
+      return Promise.resolve(false);
+    }
+    return runPatchFile(async () => {
+      const drafts = currentDrafts.current;
+      const edits = memories.map((number) => drafts[number] ?? patchEdit(number));
+      const pending = includeUserIRs ? pendingReplacements(drafts) : [];
+      const name = await Service.ExportPatchSet(edits, pending, includeUserIRs);
+      if (name) {
+        setPatchNotice(
+          `Exported ${memories.length} ${memories.length === 1 ? 'patch' : 'patches'} to ${name}.`
+        );
+      }
+      return Boolean(name);
+    });
+  };
+
+  const openPatchSet = async () => {
+    if (!bank || bank.readOnly || operationInProgress.current || closing.current) {
+      return null;
+    }
+    try {
+      return await runPatchFile(() => Service.OpenPatchSet());
+    } catch (cause) {
+      setError(errorMessage(cause));
+      return null;
+    }
+  };
+
+  const importPatchSet = (memories: number[]) => {
+    if (!bank || bank.readOnly || operationInProgress.current || closing.current) {
+      return Promise.resolve(false);
+    }
+    return runPatchFile(async () => {
+      const drafts = currentDrafts.current;
+      const destinations = new Set(memories);
+      const pending = Object.values(drafts).filter((edit): edit is PatchEdit =>
+        Boolean(edit && !destinations.has(edit.memory))
+      );
+      const shared = await Service.PreparePatchSet(pending);
+      if (!shared || shared.length !== memories.length) {
+        throw new Error('The patch set no longer matches the selected destination memories.');
+      }
+      const nextDrafts = { ...drafts };
+      const imported: typeof replacementDetails = {};
+      for (const [index, number] of memories.entries()) {
+        const patch = shared[index];
+        if (!patch?.view) {
+          throw new Error('The patch set contains a patch that could not be read.');
+        }
+        nextDrafts[number] = { ...patchEdit(number), replacement: patch.text };
+        imported[number] = { view: patch.view, irs: patch.irs ?? [] };
+      }
+      updateDrafts(nextDrafts);
+      setReplacementDetails((current) => ({ ...current, ...imported }));
+      setSaved(false);
+      setPatchNotice(
+        `Staged ${memories.length} ${memories.length === 1 ? 'patch' : 'patches'}. Choose Save to File to keep the changes.`
+      );
+      return true;
+    });
+  };
+
   const replacePatch = (memory: number, shared: SharedPatch) => {
     const { view } = shared;
     if (!view || disabled || operationInProgress.current || closing.current) {
@@ -516,6 +596,9 @@ export function useBankFileSession() {
       canCopyWithUserIRs,
       preparePatch,
       replacePatch,
+      exportPatchSet,
+      openPatchSet,
+      importPatchSet,
       edit,
     },
     deviceDraft,

@@ -170,17 +170,8 @@ func (s *Service) ReadSharedPatch(text string, pending []PatchEdit) (*SharedPatc
 		return nil, fmt.Errorf("open a backup first")
 	}
 	file := *s.current.file
-	for _, edit := range pending {
-		if !strings.HasPrefix(edit.Replacement, sharedBundlePrefix) {
-			continue
-		}
-		staged, err := decodeSharedPatch(edit.Replacement)
-		if err != nil {
-			return nil, err
-		}
-		if err := file.ApplyPatchBundleIRs(staged.bundle); err != nil {
-			return nil, err
-		}
+	if err := applyPendingPatchIRs(&file, pending); err != nil {
+		return nil, err
 	}
 	bundle, added, err := file.PreparePatchBundle(data.bundle)
 	if err != nil {
@@ -200,6 +191,22 @@ func (s *Service) ReadSharedPatch(text string, pending []PatchEdit) (*SharedPatc
 	shared.NewIRCount = len(added)
 	shared.IRs = bundledIROptions(&file, bundle)
 	return shared, nil
+}
+
+func applyPendingPatchIRs(file *backup.File, pending []PatchEdit) error {
+	for _, edit := range pending {
+		if !strings.HasPrefix(edit.Replacement, sharedBundlePrefix) {
+			continue
+		}
+		staged, err := decodeSharedPatch(edit.Replacement)
+		if err != nil {
+			return err
+		}
+		if err := file.ApplyPatchBundleIRs(staged.bundle); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func bundledIROptions(file *backup.File, bundle *backup.PatchBundle) []CabOption {
