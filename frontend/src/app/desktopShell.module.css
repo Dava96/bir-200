@@ -142,6 +142,33 @@
   .toolbarActions button {
     padding-inline: 12px;
   }
+
+  .workspaceBrand {
+    gap: 8px;
+  }
+
+  .workspaceBrand h1 {
+    font-size: 22px;
+  }
+
+  .brandMark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .openedFile {
+    padding-left: 8px;
+  }
+
+  .sourceButton :global(.mantine-Button-section) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbarActions button {
+    padding-inline: 8px;
+  }
 }
 
 @media (max-width: 575px) {
@@ -155,10 +182,6 @@
     flex-basis: 100%;
     justify-content: flex-end;
     gap: 6px;
-  }
-
-  .toolbarActions button {
-    padding-inline: 8px;
   }
 }
 
@@ -240,4 +263,15 @@
 
 :global(.mantine-Switch-input):focus-visible + :global(.mantine-Switch-track) {
   outline-color: var(--mantine-color-text);
+}
+
+.deviceLoadProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  width: clamp(125px, 30vw, 240px);
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }

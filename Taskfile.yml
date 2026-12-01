@@ -26,7 +26,7 @@ tasks:
   build:
     deps: [frontend:build]
     cmds:
-      - go build -tags production {{if eq OS "windows"}}-ldflags=-H=windowsgui{{end}} -o {{.APP}} .
+      - go build -tags production {{if eq OS "windows"}}-ldflags="-H=windowsgui -extldflags=-static"{{end}} -o {{.APP}} .
 
   build:dev:
     deps: [bindings]

@@ -90,11 +90,16 @@ func (c CabChannel) apply(block *cabinet.Block, channel cabinet.Channel) error {
 	return block.SetDirectMix(channel, c.DirectMix)
 }
 
-func cabinetOptions(file *backup.File) []CabOption {
+func factoryCabinetOptions() []CabOption {
 	options := []CabOption{{Value: cabinet.Thru, Label: cabinet.Thru.String(), Group: "Factory"}}
 	for value := cabinet.FirstFactory; value <= cabinet.LastFactory; value++ {
 		options = append(options, CabOption{Value: value, Label: value.String(), Group: "Factory"})
 	}
+	return options
+}
+
+func cabinetOptions(file *backup.File) []CabOption {
+	options := factoryCabinetOptions()
 	for i, slot := range file.ImpulseResponseData {
 		if slot == nil {
 			continue
@@ -106,14 +111,30 @@ func cabinetOptions(file *backup.File) []CabOption {
 	return options
 }
 
+func (s *session) cabOptions() []CabOption {
+	if s.file.ImpulseResponseData != nil || s.device == nil {
+		return cabinetOptions(s.file)
+	}
+	options := factoryCabinetOptions()
+	for index, slot := range s.irMetadata {
+		if slot.Filename != "" {
+			options = append(options, slotCabOption(index+1, slot.Name, slot.Filename))
+		}
+	}
+	return options
+}
+
 func userIROption(file *backup.File, number int) CabOption {
-	slot := file.ImpulseResponseData[number-1]
+	slot := irMetadata(file.ImpulseResponseData[number-1])
+	return slotCabOption(number, slot.Name, slot.Filename)
+}
+
+func slotCabOption(number int, name, filename string) CabOption {
 	value, _ := cabinet.UserImpulseResponse(number)
 	label := value.String()
-	if name, err := slot.Name(); err == nil && name != "" {
+	if name != "" {
 		label += " · " + name
 	}
-	filename, _ := slot.Filename()
 	return CabOption{Value: value, Label: label, Group: "User IRs", Filename: filename}
 }
 

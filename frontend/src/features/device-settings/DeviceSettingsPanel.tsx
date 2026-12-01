@@ -150,8 +150,16 @@ export function DeviceSettingsPanel({
         key={field.key}
         field={field}
         value={draft.values?.[field.key] ?? field.value}
-        description={fieldDescriptions[field.key]}
-        disabled={disabled || (field.key === 'outputB' && Boolean(outputLink))}
+        description={
+          bank?.connected && field.key === 'usbMode'
+            ? 'Change USB mode on the IR-200 with USB disconnected.'
+            : fieldDescriptions[field.key]
+        }
+        disabled={
+          disabled ||
+          (field.key === 'outputB' && Boolean(outputLink)) ||
+          (bank?.connected === true && field.key === 'usbMode')
+        }
         onFieldChange={onFieldChange}
       />
     ));
@@ -271,8 +279,13 @@ export function DeviceSettingsPanel({
         </Tabs>
       ) : (
         <div className={styles.empty}>
-          <p>Open an IR-200 backup to view and edit its device settings.</p>
-          <Button variant="default" onClick={openFile} loading={opening}>
+          <p>Connect via USB or open a backup to edit device settings.</p>
+          <Button
+            variant="default"
+            onClick={openFile}
+            loading={opening}
+            disabled={patchEditor.pending}
+          >
             Open .alb backup
           </Button>
         </div>

@@ -46,6 +46,7 @@ jobs:
       matrix:
         domain: ${{ fromJSON(inputs.hardware && '["all"]' || '["amp","noise","loop","cabinet","eq","ambience","device-settings"]') }}
     env:
+      CGO_ENABLED: '1'
       GOPRIVATE: github.com/Dava96/bir-200-core
       BIR200_TEST_DOMAIN: ${{ matrix.domain }}
       BIR200_TEST_PROFILE: ${{ inputs.profile || (github.event_name == 'push' && github.ref_type == 'branch' && 'full' || 'smoke') }}
@@ -109,8 +110,6 @@ jobs:
 
       - name: Verify ALB edits and restore the connected IR-200
         if: inputs.hardware
-        env:
-          CGO_ENABLED: '1'
         run: |
           $output = Join-Path $env:LOCALAPPDATA "BIR-200\hardware-tests\$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Path $output -ErrorAction Stop | Out-Null

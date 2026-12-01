@@ -198,11 +198,10 @@ function PatchWorkspace({ editor, openFile }: Props) {
   if (!options || !selected || !nameLimits) {
     return (
       <div className={styles.emptyEditor}>
-        <h2>{options ? 'No patches in this backup' : 'Open an IR-200 backup'}</h2>
+        <h2>{options ? 'No patches in this backup' : 'Open a backup or connect an IR-200'}</h2>
         {options ? null : (
           <>
-            <p>Browse and edit the patches stored in an .alb file.</p>
-            <Button loading={opening} onClick={openFile} leftSection={openIcon}>
+            <Button loading={opening} disabled={pending} onClick={openFile} leftSection={openIcon}>
               Open .alb backup
             </Button>
           </>
