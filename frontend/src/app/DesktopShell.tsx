@@ -49,6 +49,8 @@ export function DesktopShell() {
     deviceDirty,
     editDeviceField,
     editDeviceEQ,
+    editMemoryControl,
+    editMIDIMap,
     dirty,
     disabled,
     operation,
@@ -236,6 +238,9 @@ export function DesktopShell() {
               disabled={disabled}
               opening={operation === 'file'}
               openFile={handleOpenFile}
+              patchEditor={patchEditor}
+              onMemoryControlChange={editMemoryControl}
+              onMIDIMapChange={editMIDIMap}
               onFieldChange={editDeviceField}
               onEQChange={editDeviceEQ}
             />

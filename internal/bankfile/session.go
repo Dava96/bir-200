@@ -48,7 +48,7 @@ func (s *session) patchRows() []PatchRow {
 func (s *session) summary() *Summary {
 	return &Summary{
 		Signal:         signalOptions(),
-		DeviceSettings: readDeviceSettings(s.file.System),
+		DeviceSettings: s.deviceSettings(),
 		Name:           filepath.Base(s.path),
 		Path:           s.path,
 		ReadOnly:       s.readOnly,
@@ -63,17 +63,31 @@ func (s *session) summary() *Summary {
 	}
 }
 
+func (s *session) deviceSettings() DeviceSettings {
+	view := readDeviceSettings(s.file.System)
+	view.MIDIMap = readMIDIMap(s.file.MIDI)
+	return view
+}
+
 func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit) error {
-	hasDeviceEdits := len(device.Values) != 0 || device.EQ != nil
-	if len(edits) == 0 && len(order) == 0 && !hasDeviceEdits {
+	hasSystemEdits := len(device.Values) != 0 || device.EQ != nil
+	if len(edits) == 0 && len(order) == 0 && !hasSystemEdits && len(device.MIDIMap) == 0 {
 		return nil
 	}
 	next := *s.file
 	next.UserPatch = slices.Clone(s.file.UserPatch)
-	if hasDeviceEdits {
+	if hasSystemEdits {
 		next.System = s.file.System.Clone()
 		if err := device.apply(next.System); err != nil {
 			return fmt.Errorf("device settings: %w", err)
+		}
+	}
+	if len(device.MIDIMap) != 0 {
+		next.MIDI = s.file.MIDI.Clone()
+		for program, destination := range device.MIDIMap {
+			if err := next.MIDI.SetDestination(program, destination); err != nil {
+				return fmt.Errorf("MIDI PC %d: %w", program, err)
+			}
 		}
 	}
 	for _, edit := range edits {

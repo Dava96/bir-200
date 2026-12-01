@@ -94,7 +94,7 @@ func roundTripSettings() []settingsRoundTripSetting {
 		roundTripParameter(phones, "Headphone Ambience Level", number, system.PhonesAmbienceLevel, 72, 45),
 		roundTripParameter(memory, "Min Memory", number, system.MemoryRangeMin, 1, 3),
 		roundTripParameter(memory, "Max Memory", number, system.MemoryRangeMax, system.MaxMemory, 111),
-		roundTripSwitch("EXP Hold", "EXP PDL Hold", system.ExpressionHold, 1, 0),
+		roundTripSwitch("Expression Pedal Hold", "Hold expression pedal value", system.ExpressionHold, 1, 0),
 		roundTripChoice(usb, "USB Mode", "Generic", system.USBMode, system.USBVendor, system.USBGeneric),
 		roundTripParameter(usb, "Dry Out Level", number, system.VendorDryOutLevel, 11, 130),
 		roundTripParameter(usb, "EFX In Level", number, system.VendorEffectsInLevel, 132, 22),

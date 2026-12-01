@@ -42,20 +42,27 @@
 .tabs {
   display: flex;
   flex: 1;
-  flex-direction: column;
   min-height: 0;
+  min-width: 0;
 }
 
 .tabList {
-  flex: none;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 4px 10px;
-  border-bottom: 1px solid var(--editor-line);
+  display: flex;
+  flex: 0 0 clamp(140px, 20vw, 180px);
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow: auto;
+  padding: 4px 8px 4px 4px;
+  border-right: 1px solid var(--editor-line);
+  scrollbar-gutter: stable;
 }
 
 .tabList .tab {
-  padding: 8px 11px;
+  flex: none;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  padding: 8px 10px;
   border: 1px solid transparent;
   color: var(--editor-muted);
   font-weight: 600;
@@ -68,9 +75,11 @@
 }
 
 .tabPanel {
+  flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 12px 4px 4px;
+  padding: 4px 4px 4px clamp(10px, 2vw, 24px);
   scrollbar-gutter: stable;
 }
 
@@ -85,6 +94,7 @@
 
 .groups {
   display: grid;
+  min-width: 0;
   gap: 14px;
 }
 

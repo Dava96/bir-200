@@ -1,12 +1,5 @@
 import { type ChangeEvent, useCallback, useMemo, useState } from 'react';
-import {
-  Button,
-  NativeSelect,
-  type NativeSelectProps,
-  SegmentedControl,
-  Switch,
-  Tabs,
-} from '@mantine/core';
+import { Button, NativeSelect, SegmentedControl, Tabs } from '@mantine/core';
 import type {
   DeviceSettingsEdit,
   DeviceSettingsField,
@@ -14,8 +7,11 @@ import type {
   EQSettings,
   Summary,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
-import { BoundedNumberInput } from '../../components/BoundedNumberInput';
 import { EQEditor } from '../bank-file/signal-chain/SignalInspector';
+import type { useBankFileSession } from '../bank-file/useBankFileSession';
+import { ControlAssignments, controlTabs } from './ControlAssignments';
+import { MIDIProgramMap } from './MIDIProgramMap';
+import { selectOrder, SettingField } from './SettingField';
 import styles from './deviceSettings.module.css';
 
 type Props = {
@@ -24,6 +20,9 @@ type Props = {
   draft: DeviceSettingsEdit;
   disabled: boolean;
   opening: boolean;
+  patchEditor: ReturnType<typeof useBankFileSession>['patchEditor'];
+  onMemoryControlChange: (key: string, value: number) => void;
+  onMIDIMapChange: (program: number, original: number, value: number) => void;
   openFile: () => void;
   onFieldChange: (key: string, original: number, value: number) => void;
   onEQChange: (value: EQSettings) => void;
@@ -34,16 +33,17 @@ const eqChannels = [
   { value: 'b', label: 'Channel B' },
 ];
 
-const selectOrder: NativeSelectProps['inputWrapperOrder'] = [
-  'label',
-  'input',
-  'description',
-  'error',
-];
-
 const fieldDescriptions: Record<string, string> = {
   inputPreference:
     'Memory uses the input setting selected by each patch. Settings 1–10 apply the same profile to all patches.',
+  midiReceiveChannel: 'Match the sending device’s channel. Off disables incoming MIDI messages.',
+  midiTransmitChannel: 'Choose an output channel or use the same one as Receive channel.',
+  midiPCIn: 'Allow an external MIDI device to recall memories through the program change map.',
+  midiPCOut: 'Send program changes to connected MIDI devices.',
+  midiCCIn: 'Allow incoming control changes to operate the assigned controls.',
+  midiCCOut: 'Send control changes to connected MIDI devices.',
+  midiThru: 'Forward messages received at MIDI In to USB, MIDI Out, or both.',
+  usbThru: 'Forward messages received over USB to MIDI Out, USB, or both.',
   autoOff: 'The 20-minute option requires pedal firmware 1.10 or later.',
   usbMode: 'Vendor uses the BOSS driver on Windows or macOS. Generic is for iOS.',
   vendorDryOut: 'Unprocessed guitar sent to the computer.',
@@ -61,18 +61,23 @@ const groupDescriptions: Record<string, string> = {
     'Choose the type for your connection. Combo Amp 1 is for one speaker and Combo Amp 2 is for two.',
   memory: 'Sets the range of memories you can select on the pedal.',
   expression: 'Carries the expression pedal’s current value over when you switch memories.',
+  'midi-cc':
+    'Match each control change number to the one sent by your controller. Off clears that assignment.',
   modules: 'Turn the amp, cabinet, and ambience blocks on or off across all memories.',
 };
 
 function settingsTabs(groups: DeviceSettingsGroup[]) {
   const tabs = new Map<string, { id: string; title: string; groups: DeviceSettingsGroup[] }>();
   for (const group of groups) {
-    const id = group.id.startsWith('usb-') ? 'usb' : group.id;
+    if (controlTabs.some(({ groups }) => groups.includes(group.id))) {
+      continue;
+    }
+    const id = group.id.startsWith('usb-') ? 'usb' : group.id === 'midi-cc' ? 'midi' : group.id;
     const title =
       id === 'usb'
         ? 'USB'
         : id === 'expression'
-          ? 'EXP Hold'
+          ? 'Expression Pedal Hold'
           : id === 'modules'
             ? 'Modules'
             : group.title;
@@ -83,71 +88,14 @@ function settingsTabs(groups: DeviceSettingsGroup[]) {
       tabs.set(id, { id, title, groups: [group] });
     }
   }
-  return [...tabs.values()];
-}
-
-function SettingField({
-  field,
-  value,
-  disabled,
-  onFieldChange,
-}: {
-  field: DeviceSettingsField;
-  value: number;
-  disabled: boolean;
-  onFieldChange: Props['onFieldChange'];
-}) {
-  const { key, value: original, choices } = field;
-  const data = useMemo(
-    () => choices?.map(({ value, label }) => ({ value: String(value), label })),
-    [choices]
-  );
-  const onChange = useCallback(
-    (value: number) => onFieldChange(key, original, value),
-    [onFieldChange, key, original]
-  );
-  const changeToggle = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => onChange(Number(event.currentTarget.checked)),
-    [onChange]
-  );
-  const changeChoice = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => onChange(Number(event.currentTarget.value)),
-    [onChange]
-  );
-  if (field.toggle) {
-    return (
-      <Switch
-        label={field.label}
-        checked={Boolean(value)}
-        disabled={disabled}
-        onChange={changeToggle}
-      />
-    );
-  }
-  if (data?.length) {
-    return (
-      <NativeSelect
-        inputWrapperOrder={selectOrder}
-        label={field.label}
-        description={fieldDescriptions[field.key]}
-        value={String(value)}
-        data={data}
-        disabled={disabled}
-        onChange={changeChoice}
-      />
-    );
-  }
-  return (
-    <BoundedNumberInput
-      label={field.label}
-      description={fieldDescriptions[field.key]}
-      value={value}
-      min={field.min}
-      max={field.max}
-      disabled={disabled}
-      onChange={onChange}
-    />
-  );
+  const midi = tabs.get('midi');
+  tabs.delete('midi');
+  return [
+    ...tabs.values(),
+    ...controlTabs.map(({ id, title }) => ({ id, title, groups: [] })),
+    { id: 'midi', title: 'MIDI Settings', groups: midi?.groups ?? [] },
+    { id: 'midi-pc-map', title: 'MIDI Program Change Map', groups: [] },
+  ];
 }
 
 export function DeviceSettingsPanel({
@@ -156,6 +104,9 @@ export function DeviceSettingsPanel({
   draft,
   disabled,
   opening,
+  patchEditor,
+  onMemoryControlChange,
+  onMIDIMapChange,
   openFile,
   onFieldChange,
   onEQChange,
@@ -166,10 +117,11 @@ export function DeviceSettingsPanel({
   const settings = bank?.deviceSettings;
   const eq = draft.eq ?? settings?.eq;
   const channel = eq?.linked || eqChannel === 'a' ? 'a' : 'b';
-  const groups = settings?.groups ?? [];
-  const tabs = settingsTabs(groups);
+  const groups = settings?.groups;
+  const tabs = useMemo(() => settingsTabs(groups ?? []), [groups]);
   const activeTab = tabs.some((tab) => tab.id === selectedTab) ? selectedTab : tabs[0]?.id;
-  const input = groups.find((group) => group.id === 'input');
+  const activeControlTab = controlTabs.find(({ id }) => id === activeTab);
+  const input = groups?.find((group) => group.id === 'input');
   const inputFields = input?.fields;
   const profileFields = useMemo(
     () => inputFields?.filter((field) => field.key !== 'inputPreference') ?? [],
@@ -187,7 +139,7 @@ export function DeviceSettingsPanel({
     setSelectedProfile(event.currentTarget.value);
   }, []);
   const profile = profileFields.find((field) => field.key === selectedProfile) ?? profileFields[0];
-  const output = groups.find((group) => group.id === 'output');
+  const output = groups?.find((group) => group.id === 'output');
   const outputLink =
     draft.values?.outputsLinked ??
     output?.fields?.find((field) => field.key === 'outputsLinked')?.value;
@@ -198,6 +150,7 @@ export function DeviceSettingsPanel({
         key={field.key}
         field={field}
         value={draft.values?.[field.key] ?? field.value}
+        description={fieldDescriptions[field.key]}
         disabled={disabled || (field.key === 'outputB' && Boolean(outputLink))}
         onFieldChange={onFieldChange}
       />
@@ -269,10 +222,16 @@ export function DeviceSettingsPanel({
     <section className={styles.screen} aria-labelledby="device-settings-title">
       <header className={styles.header}>
         <h2 id="device-settings-title">Device Settings</h2>
-        {bank ? <p>Global settings stored in {bank.name}</p> : null}
+        {bank ? <p>Settings stored in {bank.name}</p> : null}
       </header>
-      {bank && tabs.length > 0 ? (
-        <Tabs className={styles.tabs} value={activeTab} onChange={setSelectedTab} variant="pills">
+      {bank ? (
+        <Tabs
+          className={styles.tabs}
+          value={activeTab}
+          onChange={setSelectedTab}
+          variant="pills"
+          orientation="vertical"
+        >
           <Tabs.List className={styles.tabList} aria-label="Device settings sections">
             {tabs.map((tab) => (
               <Tabs.Tab className={styles.tab} key={tab.id} value={tab.id}>
@@ -283,16 +242,36 @@ export function DeviceSettingsPanel({
           {tabs.map((tab) => (
             <Tabs.Panel className={styles.tabPanel} key={tab.id} value={tab.id} tabIndex={0}>
               <div className={styles.groups} key={backupRevision}>
-                {tab.groups.map(renderGroup)}
+                {activeControlTab?.id === tab.id ? (
+                  <ControlAssignments
+                    groups={groups}
+                    groupIds={activeControlTab.groups}
+                    description={activeControlTab.description}
+                    patchEditor={patchEditor}
+                    disabled={disabled}
+                    values={draft.values}
+                    onSystemChange={onFieldChange}
+                    onMemoryChange={onMemoryControlChange}
+                  />
+                ) : tab.id === 'midi-pc-map' ? (
+                  <MIDIProgramMap
+                    destinations={settings?.midiMap}
+                    edits={draft.midiMap}
+                    disabled={disabled}
+                    onChange={onMIDIMapChange}
+                  />
+                ) : tab.id === 'midi' && tab.groups.length === 0 ? (
+                  <p className={styles.note}>MIDI settings are unavailable in this backup.</p>
+                ) : (
+                  tab.groups.map(renderGroup)
+                )}
               </div>
             </Tabs.Panel>
           ))}
         </Tabs>
-      ) : bank ? (
-        <p className={styles.empty}>This backup has no supported device settings.</p>
       ) : (
         <div className={styles.empty}>
-          <p>Open an IR-200 backup to view and edit its global settings.</p>
+          <p>Open an IR-200 backup to view and edit its device settings.</p>
           <Button variant="default" onClick={openFile} loading={opening}>
             Open .alb backup
           </Button>

@@ -120,7 +120,7 @@ func (s *Service) Save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 		result.Failure = err.Error()
 	} else {
 		result.Patches = s.current.patchRows()
-		result.DeviceSettings = readDeviceSettings(s.current.file.System)
+		result.DeviceSettings = s.current.deviceSettings()
 	}
 	return result, nil
 }

@@ -23,13 +23,17 @@ type Source = 'file' | 'recovery';
 type Confirmation = Source | 'close';
 type Operation = Source | 'save';
 
-const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null };
+const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null, midiMap: {} };
 const emptyPatches: NonNullable<Summary['patches']> = [];
 
 export type ListedPatch = PatchRow & { slot: number };
 
 function hasDeviceEdits(draft: DeviceSettingsEdit) {
-  return draft.eq !== null || Object.keys(draft.values ?? {}).length > 0;
+  return (
+    draft.eq !== null ||
+    Object.keys(draft.values ?? {}).length > 0 ||
+    Object.keys(draft.midiMap ?? {}).length > 0
+  );
 }
 
 function errorMessage(cause: unknown) {
@@ -271,19 +275,51 @@ export function useBankFileSession() {
     },
     [memory, original, disabled, updateDrafts]
   );
-  function editDeviceField(key: string, original: number, value: number) {
-    if (disabled || operationInProgress.current || closing.current) {
-      return;
-    }
-    const values = { ...currentDeviceDraft.current.values };
-    if (value === original) {
-      delete values[key];
-    } else {
-      values[key] = value;
-    }
-    setSaved(false);
-    updateDeviceDraft({ ...currentDeviceDraft.current, values });
-  }
+  const editMemoryControl = useCallback(
+    (key: string, value: number) => {
+      if (memory === null || !original?.controls) {
+        return;
+      }
+      const controls = currentDrafts.current[memory]?.controls ?? original.controls;
+      edit('controls', { ...controls, [key]: value });
+    },
+    [edit, memory, original]
+  );
+
+  const editMIDIMap = useCallback(
+    (program: number, original: number, value: number) => {
+      if (disabled || operationInProgress.current || closing.current) {
+        return;
+      }
+      const midiMap = { ...currentDeviceDraft.current.midiMap };
+      const key = `${program}` as const;
+      if (value === original) {
+        delete midiMap[key];
+      } else {
+        midiMap[key] = value;
+      }
+      setSaved(false);
+      updateDeviceDraft({ ...currentDeviceDraft.current, midiMap });
+    },
+    [disabled, updateDeviceDraft]
+  );
+
+  const editDeviceField = useCallback(
+    (key: string, original: number, value: number) => {
+      if (disabled || operationInProgress.current || closing.current) {
+        return;
+      }
+      const values = { ...currentDeviceDraft.current.values };
+      if (value === original) {
+        delete values[key];
+      } else {
+        values[key] = value;
+      }
+      setSaved(false);
+      updateDeviceDraft({ ...currentDeviceDraft.current, values });
+    },
+    [disabled, updateDeviceDraft]
+  );
 
   function editDeviceEQ(value: EQSettings) {
     if (disabled || operationInProgress.current || closing.current) {
@@ -381,6 +417,8 @@ export function useBankFileSession() {
     deviceDirty,
     editDeviceField,
     editDeviceEQ,
+    editMemoryControl,
+    editMIDIMap,
     dirty,
     disabled,
     operation,

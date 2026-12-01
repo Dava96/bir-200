@@ -5,13 +5,14 @@ import type {
 
 type PatchSections = Omit<PatchEdit, 'memory'>;
 export type PatchEditSection = keyof PatchSections;
-export type PatchSection = Exclude<PatchEditSection, 'name'>;
+export type PatchSection = Exclude<PatchEditSection, 'name' | 'controls'>;
 export type PatchDrafts = Partial<Record<number, PatchEdit>>;
 export type PatchDetails = { view: PatchView } | { error: string };
 export type PatchDetailsByMemory = Partial<Record<number, PatchDetails>>;
 
 const emptySections: PatchSections = {
   name: null,
+  controls: null,
   amp: null,
   cab: null,
   noise: null,

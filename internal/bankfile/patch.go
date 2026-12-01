@@ -29,6 +29,7 @@ func patchNameLimits() PatchNameLimits {
 }
 
 type PatchView struct {
+	Controls     map[string]int    `json:"controls"`
 	Name         string            `json:"name"`
 	Amp          *AmpSettings      `json:"amp"`
 	Cab          *CabSettings      `json:"cab"`
@@ -42,6 +43,7 @@ type PatchView struct {
 }
 
 type PatchEdit struct {
+	Controls map[string]int    `json:"controls"`
 	Memory   int               `json:"memory"`
 	Name     *string           `json:"name"`
 	Amp      *AmpSettings      `json:"amp"`
@@ -55,6 +57,7 @@ type PatchEdit struct {
 func readPatch(patch *bank.Patch) *PatchView {
 	view := &PatchView{SignalErrors: make(map[string]string)}
 	view.Name, _ = patch.Name()
+	view.Controls = readPatchControls(patch)
 	var err error
 	view.Amp, err = readAmp(patch.Amp())
 	if err != nil {
@@ -121,6 +124,11 @@ func (edit PatchEdit) apply(file *backup.File) error {
 	if edit.Ambience != nil {
 		if err := edit.Ambience.apply(patch.Ambience()); err != nil {
 			return fmt.Errorf("ambience: %w", err)
+		}
+	}
+	if len(edit.Controls) != 0 {
+		if err := applyPatchControls(patch, edit.Controls); err != nil {
+			return fmt.Errorf("memory controls: %w", err)
 		}
 	}
 	return file.SetPatch(edit.Memory, patch)
