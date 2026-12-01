@@ -1,0 +1,92 @@
+package bankfile
+
+import (
+	"bytes"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Dava96/bir-200-core/assignment"
+	"github.com/Dava96/bir-200-core/bank"
+)
+
+func TestSharedPatchReplacesExistingMemoryWithDraftAndPreservedBlocks(t *testing.T) {
+	s, _ := testSession(t)
+	const source = 1
+	const destination = 2
+	const marker = "UNKNOWN%BLOCK"
+	start, err := bank.FactoryPatch(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := start.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	record[marker] = []string{"FE"}
+	s.file.UserPatch = []bank.EncodedBlocks{record, maps.Clone(record)}
+	s.contents, err = s.file.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const filePermissions = 0600
+	if err := os.WriteFile(s.path, s.contents, filePermissions); err != nil {
+		t.Fatal(err)
+	}
+	editor := &Service{current: s}
+	draftName := "Shared draft"
+	shared, err := editor.SharePatch(PatchEdit{Memory: source, Name: &draftName})
+	if err != nil || shared.View.Name != draftName {
+		t.Fatalf("share patch: %v, %v", shared, err)
+	}
+	header, _, ok := strings.Cut(shared.Text, "\n")
+	if !ok || header != "BIR-200 Patch: Shared draft" {
+		t.Fatalf("clipboard header = %q", header)
+	}
+	original := bytes.Clone(s.contents)
+	result, err := editor.Save([]PatchEdit{{Memory: destination, Replacement: "bad clipboard"}}, nil, DeviceSettingsEdit{})
+	if err != nil || result.Failure == "" || !bytes.Equal(readTestFile(t, s.path), original) {
+		t.Fatalf("invalid replacement changed the file: %+v, %v", result, err)
+	}
+
+	result, err = editor.Save([]PatchEdit{{Memory: destination, Replacement: shared.Text}}, nil, DeviceSettingsEdit{})
+	if err != nil || result.Failure != "" || len(result.Patches) != destination || result.Patches[destination-1].Name != draftName {
+		t.Fatalf("save replacement: %+v, %v", result, err)
+	}
+	reopened := &Service{}
+	if _, err := reopened.open(s.path, false); err != nil {
+		t.Fatal(err)
+	}
+	want := maps.Clone(record)
+	updated, err := bank.DecodePatch(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := updated.SetName(draftName); err != nil {
+		t.Fatal(err)
+	}
+	want, err = updated.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	patches := reopened.current.file.UserPatch
+	if !maps.EqualFunc(patches[source-1], record, slices.Equal) ||
+		!maps.EqualFunc(patches[destination-1], want, slices.Equal) ||
+		!bytes.Equal(readTestFile(t, result.RecoveryPath), original) {
+		t.Fatal("unexpected patch blocks or recovery contents after replacement")
+	}
+}
+
+func TestFactoryPatchUsesDisplayedMemory(t *testing.T) {
+	const displayedMemory = assignment.MemoryCount
+	editor := &Service{}
+	reset, err := editor.FactoryPatch(displayedMemory)
+	if err != nil || reset.View.Name != "X-DRIVE BASS" {
+		t.Fatalf("factory patch: %v, %v", reset, err)
+	}
+	if _, err := editor.FactoryPatch(assignment.MemoryCount + 1); err == nil {
+		t.Fatal("factory patch accepted an out-of-range memory")
+	}
+}

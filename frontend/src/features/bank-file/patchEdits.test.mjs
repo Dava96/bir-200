@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commitPatchEdits, updatePatchDraft } from './patchEdits.ts';
+import { applyPatchDraft, commitPatchEdits, patchEdit, updatePatchDraft } from './patchEdits.ts';
 
 const amp = {
   model: 0,
@@ -55,4 +55,12 @@ test('committing a save updates only the saved sections and preserves read error
   assert.deepEqual(committed[3], { view: { ...original, amp: changedAmp, cab: changedCab } });
   assert.equal(details[1].view, original);
   assert.deepEqual(updatePatchDraft({}, 1, committed[1].view, 'amp', changedAmp), {});
+});
+
+test('reverting a section keeps the whole patch replacement staged', () => {
+  const replacement = { ...patchEdit(1), replacement: 'shared patch' };
+  let drafts = updatePatchDraft({ 1: replacement }, 1, original, 'amp', changedAmp);
+  assert.deepEqual(applyPatchDraft(original, drafts[1]), { ...original, amp: changedAmp });
+  drafts = updatePatchDraft(drafts, 1, original, 'amp', amp);
+  assert.deepEqual(drafts[1], replacement);
 });

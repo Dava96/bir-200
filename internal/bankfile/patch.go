@@ -43,15 +43,16 @@ type PatchView struct {
 }
 
 type PatchEdit struct {
-	Controls map[string]int    `json:"controls"`
-	Memory   int               `json:"memory"`
-	Name     *string           `json:"name"`
-	Amp      *AmpSettings      `json:"amp"`
-	Cab      *CabSettings      `json:"cab"`
-	Noise    *NoiseSettings    `json:"noise"`
-	Loop     *LoopSettings     `json:"loop"`
-	EQ       *EQSettings       `json:"eq"`
-	Ambience *AmbienceSettings `json:"ambience"`
+	Controls    map[string]int    `json:"controls"`
+	Memory      int               `json:"memory"`
+	Name        *string           `json:"name"`
+	Amp         *AmpSettings      `json:"amp"`
+	Cab         *CabSettings      `json:"cab"`
+	Noise       *NoiseSettings    `json:"noise"`
+	Loop        *LoopSettings     `json:"loop"`
+	EQ          *EQSettings       `json:"eq"`
+	Ambience    *AmbienceSettings `json:"ambience"`
+	Replacement string            `json:"replacement,omitempty"`
 }
 
 func readPatch(patch *bank.Patch) *PatchView {
@@ -87,49 +88,63 @@ func readPatch(patch *bank.Patch) *PatchView {
 }
 
 func (edit PatchEdit) apply(file *backup.File) error {
-	patch, err := file.Patch(edit.Memory)
+	patch, err := edit.patch(file)
 	if err != nil {
 		return err
 	}
+	return file.SetPatch(edit.Memory, patch)
+}
+
+func (edit PatchEdit) patch(file *backup.File) (*bank.Patch, error) {
+	var patch *bank.Patch
+	var err error
+	if edit.Replacement == "" {
+		patch, err = file.Patch(edit.Memory)
+	} else {
+		patch, err = decodeSharedPatch(edit.Replacement)
+	}
+	if err != nil {
+		return nil, err
+	}
 	if edit.Name != nil {
 		if err := patch.SetName(*edit.Name); err != nil {
-			return fmt.Errorf("patch name: %w", err)
+			return nil, fmt.Errorf("patch name: %w", err)
 		}
 	}
 	if edit.Amp != nil {
 		if err := edit.Amp.apply(patch.Amp()); err != nil {
-			return fmt.Errorf("amplifier: %w", err)
+			return nil, fmt.Errorf("amplifier: %w", err)
 		}
 	}
 	if edit.Cab != nil {
 		if err := edit.Cab.apply(patch.Cabinet()); err != nil {
-			return fmt.Errorf("cabinet: %w", err)
+			return nil, fmt.Errorf("cabinet: %w", err)
 		}
 	}
 	if edit.Noise != nil {
 		if err := edit.Noise.apply(patch.NoiseSuppressor()); err != nil {
-			return fmt.Errorf("noise suppressor: %w", err)
+			return nil, fmt.Errorf("noise suppressor: %w", err)
 		}
 	}
 	if edit.Loop != nil {
 		if err := edit.Loop.apply(patch.SendReturn()); err != nil {
-			return fmt.Errorf("send/return: %w", err)
+			return nil, fmt.Errorf("send/return: %w", err)
 		}
 	}
 	if edit.EQ != nil {
 		if err := edit.EQ.apply(patch.EQ()); err != nil {
-			return fmt.Errorf("equalizer: %w", err)
+			return nil, fmt.Errorf("equalizer: %w", err)
 		}
 	}
 	if edit.Ambience != nil {
 		if err := edit.Ambience.apply(patch.Ambience()); err != nil {
-			return fmt.Errorf("ambience: %w", err)
+			return nil, fmt.Errorf("ambience: %w", err)
 		}
 	}
 	if len(edit.Controls) != 0 {
 		if err := applyPatchControls(patch, edit.Controls); err != nil {
-			return fmt.Errorf("memory controls: %w", err)
+			return nil, fmt.Errorf("memory controls: %w", err)
 		}
 	}
-	return file.SetPatch(edit.Memory, patch)
+	return patch, nil
 }

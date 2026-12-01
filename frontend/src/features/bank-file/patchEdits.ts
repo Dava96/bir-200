@@ -3,7 +3,7 @@ import type {
   PatchView,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 
-type PatchSections = Omit<PatchEdit, 'memory'>;
+type PatchSections = Omit<PatchEdit, 'memory' | 'replacement'>;
 export type PatchEditSection = keyof PatchSections;
 export type PatchSection = Exclude<PatchEditSection, 'name' | 'controls'>;
 export type PatchDrafts = Partial<Record<number, PatchEdit>>;
@@ -21,6 +21,10 @@ const emptySections: PatchSections = {
   ambience: null,
 };
 
+export function patchEdit(memory: number): PatchEdit {
+  return { memory, ...emptySections };
+}
+
 export function updatePatchDraft<Section extends PatchEditSection>(
   drafts: PatchDrafts,
   memory: number,
@@ -28,7 +32,7 @@ export function updatePatchDraft<Section extends PatchEditSection>(
   section: Section,
   value: NonNullable<PatchSections[Section]>
 ): PatchDrafts {
-  const { memory: _, ...sections } = drafts[memory] ?? { memory, ...emptySections };
+  const { memory: _, ...sections } = drafts[memory] ?? patchEdit(memory);
   const changed = JSON.stringify(value) !== JSON.stringify(original[section]);
   const edited = { ...sections, [section]: changed ? value : null };
   const next = { ...drafts };
@@ -42,7 +46,7 @@ export function updatePatchDraft<Section extends PatchEditSection>(
 }
 
 export function applyPatchDraft(original: PatchView, draft: PatchEdit): PatchView {
-  const { memory: _, ...sections } = draft;
+  const { memory: _, replacement: _replacement, ...sections } = draft;
   const edited = Object.entries(sections).filter(([, settings]) => settings !== null);
   return { ...original, ...Object.fromEntries(edited) };
 }
