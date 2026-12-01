@@ -94,12 +94,14 @@ export function installDriver() {
         option.getAttribute('aria-disabled') !== 'true' &&
         !option.hasAttribute('data-combobox-disabled')
     );
+  const optionLabel = (option) =>
+    (option.querySelector('[data-sound-label]') ?? option).textContent.trim();
 
   async function choose(name, want, verify) {
     if (!verify && input(name).value !== want) {
       input(name).click();
       const option = await waitFor(
-        () => options().find((entry) => entry.textContent.trim() === want),
+        () => options().find((entry) => optionLabel(entry) === want),
         want
       );
       option.click();
@@ -143,9 +145,7 @@ export function installDriver() {
         () => options().length === order.length && options(),
         'cabinet options'
       );
-      cabinetLabels = new Map(
-        entries.map((option, index) => [order[index], option.textContent.trim()])
-      );
+      cabinetLabels = new Map(entries.map((option, index) => [order[index], optionLabel(option)]));
       target.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
       );

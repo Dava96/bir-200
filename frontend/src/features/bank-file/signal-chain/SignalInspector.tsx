@@ -333,7 +333,7 @@ export function AmbienceEditor({
   return (
     <section className={styles.inspector} aria-labelledby="ambience-title">
       <h3 id="ambience-title">Ambience</h3>
-      <div className={styles.choices}>
+      <div className={`${styles.choices} ${styles.ambienceChoices}`}>
         <SignalChoice
           label="Mode"
           options={ambienceModes}

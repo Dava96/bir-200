@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { SegmentedControl, Select, Switch } from '@mantine/core';
+import { SegmentedControl, Switch } from '@mantine/core';
 import type {
   AmpOption,
   AmpSettings,
@@ -7,6 +7,8 @@ import type {
 } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { useDisplayPreferences } from '../../../app/displayPreferences';
 import { ParameterInput } from '../../../components/ParameterInput';
+import { SoundSelect } from '../SoundSelect';
+import { ampDescriptions } from './ampDescriptions';
 import styles from './AmpEditor.module.css';
 
 const mainParameters = [
@@ -44,7 +46,15 @@ export function AmpEditor({
   onChange,
 }: Props) {
   const { controlStyle } = useDisplayPreferences();
-  const models = useMemo(() => selectOptions(ampModels), [ampModels]);
+  const models = useMemo(
+    () =>
+      ampModels?.map(({ value, label }) => ({
+        value: String(value),
+        label,
+        description: ampDescriptions[value],
+      })) ?? [],
+    [ampModels]
+  );
   const gainModes = useMemo(() => selectOptions(gainModeOptions), [gainModeOptions]);
 
   function changeField<Field extends keyof AmpSettings>(field: Field, value: AmpSettings[Field]) {
@@ -61,7 +71,7 @@ export function AmpEditor({
       <h3 id="amplifier-title">Amplifier</h3>
       <div className={`${styles.inlineControl} ${styles.ampModel}`}>
         <label htmlFor="amp-model">Amp model</label>
-        <Select
+        <SoundSelect
           id="amp-model"
           data={models}
           value={String(amp.model)}

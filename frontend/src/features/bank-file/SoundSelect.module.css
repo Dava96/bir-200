@@ -1,0 +1,24 @@
+.option {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.optionRow:global([data-combobox-selected]) {
+  color: var(--mantine-primary-color-contrast);
+}
+
+.optionRow:global([data-combobox-selected]) .detail {
+  color: inherit;
+}
+
+.check {
+  flex-shrink: 0;
+}
