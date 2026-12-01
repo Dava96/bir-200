@@ -10,7 +10,6 @@ import (
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/cabinet"
-	"github.com/Dava96/bir-200-core/midi"
 )
 
 type session struct {
@@ -84,10 +83,7 @@ func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 		}
 	}
 	if len(device.MIDIMap) != 0 {
-		next.MIDI = make(midi.ProgramMap, len(s.file.MIDI))
-		for key, data := range s.file.MIDI {
-			next.MIDI[key] = slices.Clone(data)
-		}
+		next.MIDI = s.file.MIDI.Clone()
 		for program, destination := range device.MIDIMap {
 			if err := next.MIDI.SetDestination(program, destination); err != nil {
 				return fmt.Errorf("MIDI PC %d: %w", program, err)

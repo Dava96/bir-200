@@ -131,7 +131,10 @@ export function ControlAssignments({
         const sourceValue = fieldValue(source, values);
         const perMemory = sourceValue === memorySource;
         function assignmentValue(field: DeviceSettingsField | undefined) {
-          return perMemory && field ? view?.controls?.[field.key] : fieldValue(field, values);
+          if (sourceValue === undefined || !field) {
+            return undefined;
+          }
+          return perMemory ? view?.controls?.[field.key] : fieldValue(field, values);
         }
         const fields = group.fields ?? [];
         const functionField = fields.find(({ key }) => key === `${group.id}Function`);
@@ -172,7 +175,11 @@ export function ControlAssignments({
                 );
               })}
             </div>
-            {functionValue === undefined ? (
+            {sourceValue === undefined ? (
+              <output className={styles.note}>
+                The settings source is unreadable. This assignment cannot be edited.
+              </output>
+            ) : functionValue === undefined ? (
               <output className={styles.note}>
                 {perMemory && selected
                   ? (patchError ??

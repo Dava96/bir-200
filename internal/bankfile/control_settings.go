@@ -3,11 +3,9 @@ package bankfile
 import (
 	"fmt"
 
-	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/assignment"
 	"github.com/Dava96/bir-200-core/bank"
 	"github.com/Dava96/bir-200-core/expression"
-	"github.com/Dava96/bir-200-core/sendreturn"
 	"github.com/Dava96/bir-200-core/system"
 )
 
@@ -129,14 +127,17 @@ func expressionFields() []settingField[*expression.Block] {
 	for _, parameter := range []struct {
 		function expression.Function
 		key      string
-		maximum  int
 	}{
-		{expression.AmpGain, "Gain", amp.MaxGain},
-		{expression.AmpLevel, "Level", amp.MaxLevel},
-		{expression.SoloLevel, "Solo", amp.MaxLevel},
-		{expression.SendLevel, "Send", sendreturn.MaxLevel},
-		{expression.ReturnLevel, "Return", sendreturn.MaxLevel},
+		{expression.AmpGain, "Gain"},
+		{expression.AmpLevel, "Level"},
+		{expression.SoloLevel, "Solo"},
+		{expression.SendLevel, "Send"},
+		{expression.ReturnLevel, "Return"},
 	} {
+		maximum, hasEndpoints := parameter.function.EndpointLimit()
+		if !hasEndpoints {
+			continue
+		}
 		for _, end := range []struct {
 			endpoint expression.Endpoint
 			label    string
@@ -147,7 +148,7 @@ func expressionFields() []settingField[*expression.Block] {
 			fields = append(fields, settingField[*expression.Block]{
 				DeviceSettingsField: DeviceSettingsField{
 					Key: "exp" + parameter.key + end.label, Label: end.label,
-					Min: expression.MinValue, Max: parameter.maximum,
+					Min: expression.MinValue, Max: maximum,
 					VisibleWhen: &SettingCondition{Key: expFunctionKey, Value: int(parameter.function)},
 				},
 				read: func(b *expression.Block) (int, error) {

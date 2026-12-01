@@ -1,5 +1,7 @@
 github.com/Dava96/bir-200-core v0.0.0-20261130191352-e8914c6077a9 h1:/EFEjmnNvsBIaEPsCrpn6RMWr/9+d8octxGklhLXcxA=
 github.com/Dava96/bir-200-core v0.0.0-20261130191352-e8914c6077a9/go.mod h1:2CtV43FRwOvld8/Q2KSk/hjm22o/A483MrdTTzy6Xao=
+github.com/Dava96/bir-200-core v0.0.0-20261201062852-96d8a9e170e9 h1:fCietxaF+M0XpUSbRmCv5HTWpZx0nDy0bIO+aUI4zDI=
+github.com/Dava96/bir-200-core v0.0.0-20261201062852-96d8a9e170e9/go.mod h1:2CtV43FRwOvld8/Q2KSk/hjm22o/A483MrdTTzy6Xao=
 github.com/adrg/xdg v0.5.3 h1:xRnxJXne7+oWDatRhR1JLnvuccuIeCoBu2rtuLqQB78=
 github.com/adrg/xdg v0.5.3/go.mod h1:nlTsY+NNiCBGCK2tpm09vRqfVzrc2fLmXGpBLF0zlTQ=
 github.com/coder/websocket v1.8.14 h1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=
