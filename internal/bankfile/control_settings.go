@@ -80,12 +80,12 @@ func (c controlEditor) fields() []settingField[*assignment.Assignment] {
 	fields := []settingField[*assignment.Assignment]{
 		choiceControl(functionKey, c.label+" action", switchFunctions,
 			(*assignment.Assignment).Function, (*assignment.Assignment).SetFunction),
-		choiceControl(c.key+"Memory", "Memory target", memoryTargets,
+		choiceControl(c.key+"Memory", c.label+" memory target", memoryTargets,
 			(*assignment.Assignment).MemoryTarget, (*assignment.Assignment).SetMemoryTarget),
-		choiceControl(c.key+"Solo", "Solo mode", []DeviceSettingsChoice{
+		choiceControl(c.key+"Solo", c.label+" solo mode", []DeviceSettingsChoice{
 			{int(assignment.Toggle), "Toggle"}, {int(assignment.Moment), "Momentary"},
 		}, (*assignment.Assignment).SoloMode, (*assignment.Assignment).SetSoloMode),
-		choiceControl(c.key+"EQ", "Equalizer channels", []DeviceSettingsChoice{
+		choiceControl(c.key+"EQ", c.label+" equalizer channels", []DeviceSettingsChoice{
 			{int(assignment.ChannelA), "A"}, {int(assignment.ChannelB), "B"}, {int(assignment.BothChannels), "A + B"},
 		}, (*assignment.Assignment).EQTarget, (*assignment.Assignment).SetEQTarget),
 	}

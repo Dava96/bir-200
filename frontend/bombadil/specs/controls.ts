@@ -62,9 +62,9 @@ function checkDraft(ui, memory, device) {
 }
 
 const footswitchParameters = {
-  Memory: 'Memory target',
-  'Amplifier Solo': 'Solo mode',
-  Equalizer: 'Equalizer channels',
+  Memory: 'memory target',
+  'Amplifier Solo': 'solo mode',
+  Equalizer: 'equalizer channels',
 };
 
 function checkFootswitchParameter(ui, action) {
@@ -76,9 +76,10 @@ function checkFootswitchParameter(ui, action) {
   const labels = Array.from(input.closest('section').querySelectorAll('select')).flatMap((select) =>
     Array.from(select.labels, (label) => label.textContent.trim())
   );
+  const control = action.slice(0, -' action'.length);
   for (const parameter of Object.values(footswitchParameters)) {
     ui.check(
-      labels.includes(parameter),
+      labels.includes(`${control} ${parameter}`),
       parameter === footswitchParameters[selected],
       `${action} shows the right parameter for ${selected}`
     );
