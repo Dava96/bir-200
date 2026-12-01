@@ -7,8 +7,9 @@ import (
 )
 
 type DeviceSettings struct {
-	Groups []DeviceSettingsGroup `json:"groups"`
-	EQ     *EQSettings           `json:"eq"`
+	MIDIMap map[int]int           `json:"midiMap"`
+	Groups  []DeviceSettingsGroup `json:"groups"`
+	EQ      *EQSettings           `json:"eq"`
 }
 
 type DeviceSettingsGroup struct {
@@ -17,14 +18,21 @@ type DeviceSettingsGroup struct {
 	Fields []DeviceSettingsField `json:"fields"`
 }
 
+type SettingCondition struct {
+	Key   string `json:"key"`
+	Value int    `json:"value"`
+}
+
 type DeviceSettingsField struct {
-	Key     string                 `json:"key"`
-	Label   string                 `json:"label"`
-	Value   int                    `json:"value"`
-	Min     int                    `json:"min"`
-	Max     int                    `json:"max"`
-	Choices []DeviceSettingsChoice `json:"choices"`
-	Toggle  bool                   `json:"toggle"`
+	Unavailable bool                   `json:"unavailable"`
+	VisibleWhen *SettingCondition      `json:"visibleWhen"`
+	Key         string                 `json:"key"`
+	Label       string                 `json:"label"`
+	Value       int                    `json:"value"`
+	Min         int                    `json:"min"`
+	Max         int                    `json:"max"`
+	Choices     []DeviceSettingsChoice `json:"choices"`
+	Toggle      bool                   `json:"toggle"`
 }
 
 type DeviceSettingsChoice struct {
@@ -33,14 +41,17 @@ type DeviceSettingsChoice struct {
 }
 
 type DeviceSettingsEdit struct {
-	Values map[string]int `json:"values"`
-	EQ     *EQSettings    `json:"eq"`
+	MIDIMap map[int]int    `json:"midiMap"`
+	Values  map[string]int `json:"values"`
+	EQ      *EQSettings    `json:"eq"`
 }
 
-type deviceField struct {
+type deviceField = settingField[system.Settings]
+
+type settingField[S any] struct {
 	DeviceSettingsField
-	read  func(system.Settings) (int, error)
-	write func(system.Settings, int) error
+	read  func(S) (int, error)
+	write func(S, int) error
 }
 
 type deviceGroup struct {
@@ -97,7 +108,7 @@ const (
 	memoryMaxKey      = "memoryMax"
 )
 
-var deviceGroups = []deviceGroup{
+var deviceGroups = append([]deviceGroup{
 	{"input", "Input", inputFields()},
 	{"output", "Output Select", []deviceField{
 		deviceSwitch("outputsLinked", "A/B Link", system.OutputsLinked),
@@ -115,7 +126,7 @@ var deviceGroups = []deviceGroup{
 		deviceParameter(memoryMaxKey, "Max Memory", system.MemoryRangeMax, 1, system.MaxMemory),
 	}},
 	{"expression", "Expression Pedal Hold", []deviceField{
-		deviceSwitch("expressionHold", "EXP PDL Hold", system.ExpressionHold),
+		deviceSwitch("expressionHold", "Hold expression pedal value", system.ExpressionHold),
 	}},
 	{"usb", "USB", []deviceField{
 		deviceParameter("usbMode", "USB Mode", system.USBMode, system.USBVendor, system.USBGeneric,
@@ -149,7 +160,12 @@ var deviceGroups = []deviceGroup{
 		deviceSwitch("cabinetEnabled", "Cabinet On/Off", system.CabinetEnabled),
 		deviceSwitch("ambienceEnabled", "Ambience On/Off", system.AmbienceEnabled),
 	}},
-}
+	{"down", "Down footswitch", downControl.systemFields()},
+	{"up", "Up footswitch", upControl.systemFields()},
+	{"ctl1", "External footswitch 1", ctl1Control.systemFields()},
+	{"ctl2", "External footswitch 2", ctl2Control.systemFields()},
+	{expGroup, "Expression Pedal", systemExpressionFields()},
+}, midiGroups...)
 
 func inputFields() []deviceField {
 	choices := []DeviceSettingsChoice{{system.InputFromMemory, "Memory"}}
@@ -182,9 +198,10 @@ func readDeviceSettings(settings system.Settings) DeviceSettings {
 		entry := DeviceSettingsGroup{ID: group.id, Title: group.title}
 		for _, field := range group.fields {
 			value, err := field.read(settings)
-			if err == nil {
+			if err == nil || isAssignmentGroup(group.id) {
 				control := field.DeviceSettingsField
 				control.Value = value
+				control.Unavailable = err != nil
 				entry.Fields = append(entry.Fields, control)
 			}
 		}

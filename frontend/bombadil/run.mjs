@@ -10,18 +10,19 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
-const campaign = ['--mixed', '--keyboard'].includes(args[0]) ? args.shift() : null;
+const campaign = ['--mixed', '--keyboard', '--controls'].includes(args[0]) ? args.shift() : null;
 const mixed = campaign === '--mixed';
 const [source, bombadil, certificates, replay] = args;
 const specification =
   {
     '--mixed': 'mixed.ts',
     '--keyboard': 'keyboard.ts',
+    '--controls': 'controls.ts',
   }[campaign] ?? 'index.ts';
 assert(process.platform === 'win32', 'The native Bombadil campaign requires Windows');
 assert(
   source && bombadil && certificates,
-  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
+  'Usage: node frontend/bombadil/run.mjs [--mixed | --keyboard | --controls] <ALB> <Linux Bombadil binary> <CA bundle> [trace to replay]'
 );
 
 const root = fileURLToPath(new URL('../../', import.meta.url));

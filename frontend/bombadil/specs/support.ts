@@ -42,12 +42,22 @@ export function settingsUI(document, window, sample = 2) {
     }
   }
   const query = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  const labelText = (input, label) => {
+    const descriptions = input.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
+    const text = descriptions.reduce((text, id) => {
+      const description = document.getElementById(id);
+      return description && label.contains(description)
+        ? text.replace(description.textContent, '')
+        : text;
+    }, label.textContent);
+    return text.trim();
+  };
   const named = (root, selector, label) =>
     query(selector, root).find(
       (element) =>
         element.getAttribute('aria-label') === label ||
         element.textContent.trim() === label ||
-        Array.from(element.labels ?? []).some((entry) => entry.textContent.trim() === label)
+        Array.from(element.labels ?? []).some((entry) => labelText(element, entry) === label)
     );
   const button = (name) => named(document, 'button', name);
   const status = (text) => query('output').some((element) => element.textContent === text);
@@ -225,7 +235,7 @@ export function checkedAction(name, perform) {
 
 export function step(name, perform) {
   return checkedAction(name, async (document, window, sample = 2) => {
-    await perform(settingsUI(document, window, sample));
+    await perform(settingsUI(document, window, sample), sample);
     const prior = document.documentElement.getAttribute('data-device-settings-tested');
     document.documentElement.setAttribute(
       'data-device-settings-tested',

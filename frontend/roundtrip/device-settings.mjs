@@ -64,11 +64,14 @@ async function editControl(page, control, verify, editingLinkedOutput) {
 async function checkNavigationAndDraft(page, inputPreference) {
   const inputTab = settingsTab(page, 'Input');
   const outputTab = settingsTab(page, 'Output Select');
-  await inputTab.press('ArrowRight');
+  await inputTab.press('ArrowDown');
   assert.equal(await outputTab.getAttribute('aria-selected'), 'true');
   await outputTab.press('End');
-  assert.equal(await settingsTab(page, 'Modules').getAttribute('aria-selected'), 'true');
-  await settingsTab(page, 'Modules').press('Home');
+  assert.equal(
+    await settingsTab(page, 'MIDI Program Change Map').getAttribute('aria-selected'),
+    'true'
+  );
+  await settingsTab(page, 'MIDI Program Change Map').press('Home');
   assert.equal(await inputTab.getAttribute('aria-selected'), 'true');
 
   await editControl(page, inputPreference, false, false);

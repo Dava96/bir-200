@@ -11,7 +11,7 @@ const sections = [
   'Phones',
   'Global EQ',
   'Memory Extent',
-  'EXP Hold',
+  'Expression Pedal Hold',
   'USB',
   'Other',
   'Modules',
@@ -70,7 +70,7 @@ const numbers = {
 };
 const switches = {
   Phones: ['Headphone Surround'],
-  'EXP Hold': ['EXP PDL Hold'],
+  'Expression Pedal Hold': ['Hold expression pedal value'],
   USB: ['Vendor Loopback Switch', 'Generic Loopback Switch'],
   Other: ['Panel Lock'],
   Modules: ['Amp On/Off', 'Cabinet On/Off', 'Ambience On/Off'],
@@ -94,15 +94,17 @@ const tests = new Map(
         dirty,
         clean,
       } = context;
-      const current = document.querySelector('[role="tab"][aria-selected="true"]');
-      const next = sections[(sections.indexOf(current.textContent.trim()) + 1) % sections.length];
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const index = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+      const current = tabs[index];
+      const next = tabs[(index + 1) % tabs.length];
       current.focus();
-      key(current, 'ArrowRight');
+      key(current, 'ArrowDown');
       await wait(
-        () => tab(next).getAttribute('aria-selected') === 'true',
+        () => next.getAttribute('aria-selected') === 'true',
         'keyboard moves selection to next tab'
       );
-      check(document.activeElement, tab(next), 'keyboard focus follows the selected tab');
+      check(document.activeElement, next, 'keyboard focus follows the selected tab');
       tab(label).click();
       await wait(() => tab(label).getAttribute('aria-selected') === 'true', `${label} selected`);
       if (probes[label]) {

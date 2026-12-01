@@ -15,7 +15,14 @@ const amp = {
 };
 const cabChannel = { selection: 0, micLevel: 0, directMix: 0 };
 const cab = { a: cabChannel, b: cabChannel };
-const emptySignal = { name: null, noise: null, loop: null, eq: null, ambience: null };
+const emptySignal = {
+  name: null,
+  controls: null,
+  noise: null,
+  loop: null,
+  eq: null,
+  ambience: null,
+};
 const original = { amp, cab, ampError: '', cabError: '' };
 const changedAmp = { ...amp, gain: 25 };
 const changedCab = { ...cab, b: { ...cab.b, micLevel: 40 } };
