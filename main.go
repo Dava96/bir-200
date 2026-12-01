@@ -27,6 +27,7 @@ func run(editor *bankfile.Service, windows application.WindowsOptions) {
 	windows.DisabledFeatures = append(windows.DisabledFeatures, "msWebView2EnableMinimalWindow")
 	application.RegisterEvent[application.Void](closeRequested)
 	application.RegisterEvent[pedal.EditorProgress](bankfile.DeviceLoadProgressEvent)
+	application.RegisterEvent[application.Void](bankfile.DeviceRestoreStartedEvent)
 	canClose := func() bool {
 		if !bankfile.CloseNeedsApproval(editor) {
 			return true

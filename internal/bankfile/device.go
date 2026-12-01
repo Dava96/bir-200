@@ -71,14 +71,11 @@ func (s *Service) ServiceShutdown() error {
 }
 
 const DeviceLoadProgressEvent = "bankfile:device-load-progress"
+const DeviceRestoreStartedEvent = "bankfile:device-restore-started"
 
-func (s *Service) ConnectDevice(ctx context.Context) (*Summary, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
-	defer cancel()
+func deviceLoadProgress() func(pedal.EditorProgress) {
 	var lastUpdate time.Time
-	progress := func(update pedal.EditorProgress) {
+	return func(update pedal.EditorProgress) {
 		const updateInterval = 50 * time.Millisecond
 		if update.Loaded != update.Total && time.Since(lastUpdate) < updateInterval {
 			return
@@ -86,6 +83,14 @@ func (s *Service) ConnectDevice(ctx context.Context) (*Summary, error) {
 		lastUpdate = time.Now()
 		application.Get().Event.Emit(DeviceLoadProgressEvent, update)
 	}
+}
+
+func (s *Service) ConnectDevice(ctx context.Context) (*Summary, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
+	defer cancel()
+	progress := deviceLoadProgress()
 	if s.current != nil && s.current.device != nil {
 		return s.loadDevice(ctx, s.current.device, progress)
 	}
