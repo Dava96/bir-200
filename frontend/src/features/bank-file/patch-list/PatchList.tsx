@@ -52,7 +52,8 @@ type Props = {
   patchSetActions: Pick<
     ReturnType<typeof useWorkspaceSession>['patchEditor'],
     'exportPatchSet' | 'openPatchSet' | 'importPatchSet'
-  > | null;
+  >;
+  connected: boolean;
   disabled: boolean;
   readOnly: boolean;
 };
@@ -73,6 +74,7 @@ export function PatchList({
   canCopyWithUserIRs,
   replacePatch,
   patchSetActions,
+  connected,
   disabled,
   readOnly,
 }: Props) {
@@ -128,7 +130,7 @@ export function PatchList({
   }, []);
 
   const savePatchFile = useCallback(async () => {
-    if (!patchSetActions || exportLocked || !exportSelection?.size) {
+    if (exportLocked || !exportSelection?.size) {
       return;
     }
     setExportBusy(true);
@@ -542,12 +544,13 @@ export function PatchList({
             </Alert>
           ) : null}
         </div>
-      ) : patchSetActions ? (
+      ) : (
         <div className={styles.patchFileActions}>
           <PatchSetImport
             patches={patches}
             selected={selected}
             actions={patchSetActions}
+            connected={connected}
             disabled={disabled}
             readOnly={readOnly}
           />
@@ -562,7 +565,7 @@ export function PatchList({
             Export
           </Button>
         </div>
-      ) : null}
+      )}
       <Menu
         opened={menu !== null && !disabled}
         onClose={closeMenu}

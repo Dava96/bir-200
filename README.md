@@ -27,7 +27,7 @@ https://github.com/user-attachments/assets/1daf6642-dd7d-4d85-9227-925fa5e4166f
 
 Copy a patch to the clipboard and send the complete text. The recipient copies the text and selects **Paste** on a destination memory. Choose **Copy Patch with User IRs** to include the patch's user IRs.
 
-To share several patches, open an `.alb` backup and choose **Export** in the patch list. Select the patches, decide whether to include their user IRs, and choose **Save patch file**. The recipient can choose **Import** in an editable backup, review the destination memories, and stage the changes before saving the backup.
+To share several patches, open an `.alb` backup or connect the IR-200 and choose **Export** in the patch list. Select the patches, decide whether to include their user IRs, and choose **Save patch file**. To apply a patch set, choose **Import**, review the destination memories, and stage the changes. Choose **Save to File** for a backup or **Write to IR-200** for a connected pedal.
 
 https://github.com/user-attachments/assets/3ffb1427-a467-4b6f-9f90-43445df520be
 
@@ -52,6 +52,8 @@ The macOS builds use an ad hoc signature and have no notarization. [Release note
 The first save creates a byte-for-byte recovery copy beside the original file. Later saves in the same session keep that copy. Select **Recovery copy** to view its location or reopen it read-only. If the backup changes on disk while you edit it, reopen the file before saving again.
 
 ## Edit a connected pedal
+
+BIR-200 has been tested on a BOSS IR-200 running firmware **1.10 0150**.
 
 1. Connect the IR-200 by USB. If its USB mode is **VENDOR**, install the BOSS IR-200 driver.
 2. Select **Connect via USB**. Wait for the progress bar to finish reading stored patches, settings, and user IR slot details.

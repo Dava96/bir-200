@@ -1,6 +1,7 @@
 package bankfile
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -22,8 +23,8 @@ type PatchSetPreview struct {
 	UsesLocalIRs    bool     `json:"usesLocalIRs"`
 }
 
-func (s *Service) ExportPatchSet(edits, pending []PatchEdit, includeUserIRs bool) (string, error) {
-	data, err := s.encodePatchSet(edits, pending, includeUserIRs)
+func (s *Service) ExportPatchSet(ctx context.Context, edits, pending []PatchEdit, includeUserIRs bool) (string, error) {
+	data, err := s.encodePatchSet(ctx, edits, pending, includeUserIRs)
 	if err != nil {
 		return "", err
 	}
@@ -48,34 +49,47 @@ func (s *Service) ExportPatchSet(edits, pending []PatchEdit, includeUserIRs bool
 	return filepath.Base(path), nil
 }
 
-func (s *Service) encodePatchSet(edits, pending []PatchEdit, includeUserIRs bool) ([]byte, error) {
+func (s *Service) encodePatchSet(ctx context.Context, edits, pending []PatchEdit, includeUserIRs bool) ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current == nil || s.current.device != nil {
-		return nil, fmt.Errorf("open a backup file to export patches")
+	if s.current == nil {
+		return nil, fmt.Errorf("open a backup or connect the IR-200 to export patches")
+	}
+	patches := make([]*bank.Patch, 0, len(edits))
+	for _, edit := range edits {
+		data, err := edit.patch(s.current.file)
+		if err != nil {
+			return nil, fmt.Errorf("read memory %03d for export: %w", edit.Memory, err)
+		}
+		patches = append(patches, data.patch)
+	}
+	usesUserIRs := includeUserIRs && slices.ContainsFunc(patches, patchUsesUserIR)
+	if usesUserIRs {
+		ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
+		defer cancel()
+		if err := s.current.loadUserIRs(ctx); err != nil {
+			return nil, err
+		}
 	}
 	file := *s.current.file
-	if includeUserIRs {
+	if usesUserIRs {
 		if err := applyPendingPatchIRs(&file, pending); err != nil {
 			return nil, err
 		}
 	}
 	set := &backup.PatchSet{Patches: make([]backup.PatchSetEntry, 0, len(edits))}
-	for _, edit := range edits {
-		data, err := edit.patch(&file)
-		if err != nil {
-			return nil, fmt.Errorf("read patch for export: %w", err)
-		}
-		if includeUserIRs && patchUsesUserIR(data.patch) {
-			bundle, err := file.BundlePatch(data.patch)
+	for index, patch := range patches {
+		memory := edits[index].Memory
+		if usesUserIRs && patchUsesUserIR(patch) {
+			bundle, err := file.BundlePatch(patch)
 			if err != nil {
-				return nil, fmt.Errorf("include user IRs for memory %03d: %w", edit.Memory, err)
+				return nil, fmt.Errorf("include user IRs for memory %03d: %w", memory, err)
 			}
 			set.Patches = append(set.Patches, backup.PatchSetEntry{Patch: bundle.Patch, UserIRs: bundle.UserIRs})
 		} else {
-			record, err := data.patch.Encode()
+			record, err := patch.Encode()
 			if err != nil {
-				return nil, fmt.Errorf("encode memory %03d: %w", edit.Memory, err)
+				return nil, fmt.Errorf("encode memory %03d: %w", memory, err)
 			}
 			set.Patches = append(set.Patches, backup.PatchSetEntry{Patch: record})
 		}
@@ -123,8 +137,8 @@ func dialogCancelled(err error) bool {
 func (s *Service) readPatchSet(path string) (*PatchSetPreview, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current == nil || s.current.device != nil || s.current.readOnly {
-		return nil, fmt.Errorf("open an editable backup first")
+	if s.current == nil || s.current.readOnly {
+		return nil, fmt.Errorf("open an editable backup or connect the IR-200 first")
 	}
 	s.current.patchSet = nil
 	file, err := os.Open(path)
@@ -141,7 +155,7 @@ func (s *Service) readPatchSet(path string) (*PatchSetPreview, error) {
 		return nil, fmt.Errorf("read patch set: %w", err)
 	}
 	if len(set.Patches) > len(s.current.file.UserPatch) {
-		return nil, fmt.Errorf("the patch set contains more patches than this backup has memories")
+		return nil, fmt.Errorf("the patch set contains more patches than the available memories")
 	}
 	preview := &PatchSetPreview{Names: make([]string, 0, len(set.Patches))}
 	for _, entry := range set.Patches {
@@ -161,11 +175,22 @@ func (s *Service) readPatchSet(path string) (*PatchSetPreview, error) {
 	return preview, nil
 }
 
-func (s *Service) PreparePatchSet(pending []PatchEdit) ([]*SharedPatch, error) {
+func (s *Service) PreparePatchSet(ctx context.Context, pending []PatchEdit) ([]*SharedPatch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current == nil || s.current.device != nil || s.current.readOnly || s.current.patchSet == nil {
-		return nil, fmt.Errorf("open a patch set in an editable backup first")
+	if s.current == nil || s.current.readOnly || s.current.patchSet == nil {
+		return nil, fmt.Errorf("open a patch set first")
+	}
+	if slices.ContainsFunc(s.current.patchSet.Patches, func(entry backup.PatchSetEntry) bool {
+		return len(entry.UserIRs) != 0
+	}) || slices.ContainsFunc(pending, func(edit PatchEdit) bool {
+		return strings.HasPrefix(edit.Replacement, sharedBundlePrefix)
+	}) {
+		ctx, cancel := context.WithTimeout(ctx, deviceTimeout)
+		defer cancel()
+		if err := s.current.loadUserIRs(ctx); err != nil {
+			return nil, err
+		}
 	}
 	file := *s.current.file
 	if err := applyPendingPatchIRs(&file, pending); err != nil {

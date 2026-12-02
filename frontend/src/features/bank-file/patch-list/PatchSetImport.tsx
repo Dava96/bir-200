@@ -15,6 +15,7 @@ type Props = {
   patches: ListedPatch[];
   selected: number | null;
   actions: PatchSetActions;
+  connected: boolean;
   disabled: boolean;
   readOnly: boolean;
 };
@@ -22,7 +23,14 @@ type Props = {
 const modalTransition = { duration: 0 };
 const closeButtonProps = { 'aria-label': 'Close patch file dialog' };
 
-export function PatchSetImport({ patches, selected, actions, disabled, readOnly }: Props) {
+export function PatchSetImport({
+  patches,
+  selected,
+  actions,
+  connected,
+  disabled,
+  readOnly,
+}: Props) {
   const [preview, setPreview] = useState<PatchSetPreview | null>(null);
   const [firstSlot, setFirstSlot] = useState(1);
   const [error, setError] = useState('');
@@ -32,6 +40,7 @@ export function PatchSetImport({ patches, selected, actions, disabled, readOnly 
   const names = preview?.names ?? [];
   const destinations = patches.slice(firstSlot - 1, firstSlot - 1 + names.length);
   const locked = busy || disabled;
+  const saveLabel = connected ? 'Write to IR-200' : 'Save to File';
   const count = names.length;
   const destinationOptions = useMemo(
     () =>
@@ -111,7 +120,7 @@ export function PatchSetImport({ patches, selected, actions, disabled, readOnly 
         <Stack gap="sm">
           <NativeSelect
             label="First destination memory"
-            description="Import will replace the listed memories. Choose Save to File to keep the changes."
+            description={`Import will replace the listed memories. Choose ${saveLabel} to keep the changes.`}
             data={destinationOptions}
             value={String(firstSlot)}
             disabled={locked}
@@ -122,7 +131,10 @@ export function PatchSetImport({ patches, selected, actions, disabled, readOnly 
             <Text size="sm">Included user IRs reuse matching IRs or take free slots.</Text>
           ) : null}
           {preview?.usesLocalIRs ? (
-            <Text size="sm">Some patches use user IRs from the same slots in this backup.</Text>
+            <Text size="sm">
+              Some patches use user IRs from the same slots{' '}
+              {connected ? 'on the IR-200' : 'in this backup'}.
+            </Text>
           ) : null}
           <ul aria-label="Memories to replace" className={styles.importPreview}>
             {destinations.map((patch, index) => (
