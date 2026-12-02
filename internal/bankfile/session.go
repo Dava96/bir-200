@@ -10,9 +10,14 @@ import (
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/cabinet"
+	"github.com/Dava96/bir-200-core/ir"
+	"github.com/Dava96/bir-200-core/pedal"
+	"github.com/Dava96/bir-200-core/system"
 )
 
 type session struct {
+	device       *deviceSession
+	irMetadata   []pedal.UserIRMetadata
 	path         string
 	recoveryPath string
 	file         *backup.File
@@ -29,9 +34,17 @@ type PatchRow struct {
 type SaveResult struct {
 	DeviceSettings DeviceSettings `json:"deviceSettings"`
 	RecoveryPath   string         `json:"recoveryPath"`
+	Warning        string         `json:"warning"`
 	Failure        string         `json:"failure"`
 	Patches        []PatchRow     `json:"patches"`
 	CabOptions     []CabOption    `json:"cabOptions"`
+	UserIRSlots    []UserIRSlot   `json:"userIRSlots"`
+}
+
+type UserIRSlot struct {
+	Name        string `json:"name"`
+	Filename    string `json:"filename"`
+	MemoryCount int    `json:"memoryCount"`
 }
 
 func (s *session) patchRows() []PatchRow {
@@ -48,15 +61,24 @@ func (s *session) patchRows() []PatchRow {
 }
 
 func (s *session) summary() *Summary {
+	name := filepath.Base(s.path)
+	var selected int
+	if s.device != nil {
+		name = "IR-200 via USB"
+		selected, _ = s.file.System.Value(system.SelectedMemory)
+	}
 	return &Summary{
 		Signal:         signalOptions(),
 		DeviceSettings: s.deviceSettings(),
-		Name:           filepath.Base(s.path),
+		Name:           name,
 		Path:           s.path,
+		Connected:      s.device != nil,
 		ReadOnly:       s.readOnly,
+		SelectedMemory: selected,
 		Patches:        s.patchRows(),
 		PatchNames:     patchNames,
-		CabOptions:     cabinetOptions(s.file),
+		CabOptions:     s.cabOptions(),
+		UserIRSlots:    s.userIRSlots(),
 		AmpModels:      ampModels,
 		GainModes:      gainModes,
 		GainMax:        amp.MaxGain,
@@ -65,52 +87,117 @@ func (s *session) summary() *Summary {
 	}
 }
 
+func irMetadata(slot ir.Slot) pedal.UserIRMetadata {
+	if slot == nil {
+		return pedal.UserIRMetadata{}
+	}
+	name, _ := slot.Name()
+	filename, _ := slot.Filename()
+	return pedal.UserIRMetadata{Name: name, Filename: filename}
+}
+
+func (s *session) editorIRMetadata() []pedal.UserIRMetadata {
+	if s.file.ImpulseResponseData == nil {
+		return s.irMetadata
+	}
+	info := make([]pedal.UserIRMetadata, len(s.file.ImpulseResponseData))
+	for index, slot := range s.file.ImpulseResponseData {
+		info[index] = irMetadata(slot)
+	}
+	return info
+}
+
+func (s *session) userIRSlots() []UserIRSlot {
+	if s.device == nil {
+		return nil
+	}
+	metadata := s.editorIRMetadata()
+	slots := make([]UserIRSlot, len(metadata))
+	for index, slot := range metadata {
+		if slot.Filename == "" {
+			continue
+		}
+		slots[index].Name = slot.Name
+		slots[index].Filename = slot.Filename
+		if slots[index].Name == "" {
+			slots[index].Name = "Unnamed IR"
+		}
+	}
+	for index := range s.file.UserPatch {
+		patch, err := s.file.Patch(index + 1)
+		if err != nil {
+			continue
+		}
+		active, err := patch.Cabinet().ActiveUserIRSlots()
+		if err == nil {
+			if active[0] > 0 && active[0] <= len(slots) {
+				slots[active[0]-1].MemoryCount++
+			}
+			if active[1] > 0 && active[1] <= len(slots) && active[1] != active[0] {
+				slots[active[1]-1].MemoryCount++
+			}
+		}
+	}
+	return slots
+}
+
 func (s *session) deviceSettings() DeviceSettings {
 	view := readDeviceSettings(s.file.System)
 	view.MIDIMap = readMIDIMap(s.file.MIDI)
 	return view
 }
 
-func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit) error {
+func applyEdits(file *backup.File, edits []PatchEdit, order []int, device DeviceSettingsEdit) (*backup.File, error) {
 	hasSystemEdits := len(device.Values) != 0 || device.EQ != nil
-	if len(edits) == 0 && len(order) == 0 && !hasSystemEdits && len(device.MIDIMap) == 0 {
-		return nil
-	}
-	next := *s.file
-	next.UserPatch = slices.Clone(s.file.UserPatch)
+	next := *file
+	next.UserPatch = slices.Clone(file.UserPatch)
 	if hasSystemEdits {
-		next.System = s.file.System.Clone()
+		next.System = file.System.Clone()
 		if err := device.apply(next.System); err != nil {
-			return fmt.Errorf("device settings: %w", err)
+			return nil, fmt.Errorf("device settings: %w", err)
 		}
 	}
 	if len(device.MIDIMap) != 0 {
-		next.MIDI = s.file.MIDI.Clone()
+		next.MIDI = file.MIDI.Clone()
 		for program, destination := range device.MIDIMap {
 			if err := next.MIDI.SetDestination(program, destination); err != nil {
-				return fmt.Errorf("MIDI PC %d: %w", program, err)
+				return nil, fmt.Errorf("MIDI PC %d: %w", program, err)
 			}
 		}
 	}
 	for _, edit := range edits {
 		if err := edit.apply(&next); err != nil {
-			return fmt.Errorf("memory %03d: %w", edit.Memory, err)
+			return nil, fmt.Errorf("memory %03d: %w", edit.Memory, err)
 		}
 	}
 	if len(order) != 0 {
 		if len(order) != len(next.UserPatch) {
-			return fmt.Errorf("patch order must include every memory")
+			return nil, fmt.Errorf("patch order must include every memory")
 		}
 		seen := make([]bool, len(order))
 		reordered := slices.Clone(next.UserPatch)
 		for slot, memory := range order {
 			if memory < 1 || memory > len(order) || seen[memory-1] {
-				return fmt.Errorf("invalid or repeated memory %d in patch order", memory)
+				return nil, fmt.Errorf("invalid or repeated memory %d in patch order", memory)
 			}
 			seen[memory-1] = true
 			reordered[slot] = next.UserPatch[memory-1]
 		}
 		next.UserPatch = reordered
+	}
+	return &next, nil
+}
+
+func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit) error {
+	if len(edits) == 0 && len(order) == 0 && len(device.Values) == 0 && device.EQ == nil && len(device.MIDIMap) == 0 {
+		return nil
+	}
+	if s.device != nil {
+		return s.saveDevice(edits, order, device)
+	}
+	next, err := applyEdits(s.file, edits, order, device)
+	if err != nil {
+		return err
 	}
 	var recovery *backup.RecoveryCopy
 	if s.recoveryPath == "" {
@@ -131,7 +218,7 @@ func (s *session) save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 		return err
 	}
 
-	s.file = &next
+	s.file = next
 	s.contents = result.Contents
 	return nil
 }

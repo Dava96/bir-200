@@ -25,7 +25,8 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import type { SharedPatch } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
-import type { ListedPatch, PatchAction, useBankFileSession } from '../useBankFileSession';
+import type { useWorkspaceSession } from '../../../app/useWorkspaceSession';
+import type { ListedPatch, PatchAction } from '../patchEdits';
 import { memoryLabel, patchName, slotLabel } from './patchLabels';
 import { PatchSetImport } from './PatchSetImport';
 import styles from './PatchList.module.css';
@@ -45,13 +46,13 @@ type Props = {
   isPatchDirty: (patch: ListedPatch) => boolean;
   onSelect: (memory: number) => void;
   onMove: (memory: number, slot: number) => void;
-  preparePatch: ReturnType<typeof useBankFileSession>['patchEditor']['preparePatch'];
+  preparePatch: (action: PatchAction, patch: ListedPatch) => Promise<SharedPatch | null>;
   canCopyWithUserIRs: (memory: number) => Promise<boolean>;
-  replacePatch: ReturnType<typeof useBankFileSession>['patchEditor']['replacePatch'];
+  replacePatch: (memory: number, shared: SharedPatch) => void;
   patchSetActions: Pick<
-    ReturnType<typeof useBankFileSession>['patchEditor'],
+    ReturnType<typeof useWorkspaceSession>['patchEditor'],
     'exportPatchSet' | 'openPatchSet' | 'importPatchSet'
-  >;
+  > | null;
   disabled: boolean;
   readOnly: boolean;
 };
@@ -99,7 +100,7 @@ export function PatchList({
   const search = query.trim().toLowerCase();
   const exporting = exportSelection !== null;
   const exportLocked = exportBusy || disabled;
-  const canReorder = !exporting && !readOnly && !search && patches.length > 1;
+  const canReorder = !exporting && !disabled && !readOnly && !search && patches.length > 1;
   const active = patches.find((patch) => patch.memory === selected);
   const matches = useMemo(
     () =>
@@ -127,7 +128,7 @@ export function PatchList({
   }, []);
 
   const savePatchFile = useCallback(async () => {
-    if (exportLocked || !exportSelection?.size) {
+    if (!patchSetActions || exportLocked || !exportSelection?.size) {
       return;
     }
     setExportBusy(true);
@@ -295,6 +296,15 @@ export function PatchList({
     [openMenu]
   );
 
+  const restorePatchFocus = useCallback(() => {
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        const target = trigger.current?.isConnected ? trigger.current : searchInput.current;
+        target?.focus({ preventScroll: true });
+      }
+    });
+  }, []);
+
   const chooseAction = useCallback(
     async (event: MouseEvent<HTMLButtonElement>) => {
       const action = actions.find((value) => value === event.currentTarget.value);
@@ -305,13 +315,16 @@ export function PatchList({
         setCopyWithUserIRs(menu.patch);
         return;
       }
+      closeMenu();
       const shared = await preparePatch(action, menu.patch);
       if (shared && action !== 'copy') {
         setDestination('');
         setConfirmation({ action, patch: menu.patch, shared });
+      } else {
+        restorePatchFocus();
       }
     },
-    [menu, preparePatch]
+    [closeMenu, menu, preparePatch, restorePatchFocus]
   );
 
   const closeConfirmation = useCallback(() => {
@@ -360,10 +373,10 @@ export function PatchList({
 
   const confirmCopyWithUserIRs = useCallback(() => {
     if (copyWithUserIRs) {
-      void preparePatch('copy-with-user-irs', copyWithUserIRs);
+      void preparePatch('copy-with-user-irs', copyWithUserIRs).then(restorePatchFocus);
       closeConfirmation();
     }
-  }, [closeConfirmation, copyWithUserIRs, preparePatch]);
+  }, [closeConfirmation, copyWithUserIRs, preparePatch, restorePatchFocus]);
 
   const move = useCallback(
     (patch: ListedPatch, slot: number) => {
@@ -529,7 +542,7 @@ export function PatchList({
             </Alert>
           ) : null}
         </div>
-      ) : (
+      ) : patchSetActions ? (
         <div className={styles.patchFileActions}>
           <PatchSetImport
             patches={patches}
@@ -549,7 +562,7 @@ export function PatchList({
             Export
           </Button>
         </div>
-      )}
+      ) : null}
       <Menu
         opened={menu !== null && !disabled}
         onClose={closeMenu}

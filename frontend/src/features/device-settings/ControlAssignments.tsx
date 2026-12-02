@@ -3,9 +3,10 @@ import { NativeSelect } from '@mantine/core';
 import type {
   DeviceSettingsField,
   DeviceSettingsGroup,
+  PatchView,
 } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import { memoryLabel } from '../bank-file/patch-list/PatchList';
-import type { useBankFileSession } from '../bank-file/useBankFileSession';
+import type { ListedPatch } from '../bank-file/patchEdits';
 import { selectOrder, SettingField } from './SettingField';
 import styles from './deviceSettings.module.css';
 
@@ -63,11 +64,21 @@ function fieldValue(field: DeviceSettingsField | undefined, values: Values | nul
   return field ? (values?.[field.key] ?? (field.unavailable ? undefined : field.value)) : undefined;
 }
 
+export type MemoryAssignmentEditor = {
+  patches: ListedPatch[];
+  selected: ListedPatch | undefined;
+  selectPatch: (memory: number) => void;
+  view: PatchView | null;
+  patchError: string | null;
+  loadingPatch: boolean;
+};
+
 export function ControlAssignments({
   groups,
   groupIds,
   description,
   patchEditor,
+  pending,
   disabled,
   values,
   onSystemChange,
@@ -76,13 +87,14 @@ export function ControlAssignments({
   groups: DeviceSettingsGroup[] | null | undefined;
   groupIds: string[];
   description: string;
-  patchEditor: ReturnType<typeof useBankFileSession>['patchEditor'];
+  patchEditor: MemoryAssignmentEditor;
+  pending: boolean;
   disabled: boolean;
   values: Values | null;
   onSystemChange: (key: string, original: number, value: number) => void;
   onMemoryChange: (key: string, value: number) => void;
 }) {
-  const { patches, selected, selectPatch, view, patchError, loadingPatch, pending } = patchEditor;
+  const { patches, selected, selectPatch, view, patchError, loadingPatch } = patchEditor;
   const assignedGroups = groups?.filter(({ id }) => groupIds.includes(id)) ?? [];
   const usesMemory = assignedGroups.some(
     (group) => fieldValue(sourceField(group), values) === memorySource

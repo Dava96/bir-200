@@ -51,8 +51,8 @@ func (s *Service) ExportPatchSet(edits, pending []PatchEdit, includeUserIRs bool
 func (s *Service) encodePatchSet(edits, pending []PatchEdit, includeUserIRs bool) ([]byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current == nil {
-		return nil, fmt.Errorf("open a backup first")
+	if s.current == nil || s.current.device != nil {
+		return nil, fmt.Errorf("open a backup file to export patches")
 	}
 	file := *s.current.file
 	if includeUserIRs {
@@ -123,7 +123,7 @@ func dialogCancelled(err error) bool {
 func (s *Service) readPatchSet(path string) (*PatchSetPreview, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current == nil || s.current.readOnly {
+	if s.current == nil || s.current.device != nil || s.current.readOnly {
 		return nil, fmt.Errorf("open an editable backup first")
 	}
 	s.current.patchSet = nil
@@ -164,7 +164,7 @@ func (s *Service) readPatchSet(path string) (*PatchSetPreview, error) {
 func (s *Service) PreparePatchSet(pending []PatchEdit) ([]*SharedPatch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.current == nil || s.current.readOnly || s.current.patchSet == nil {
+	if s.current == nil || s.current.device != nil || s.current.readOnly || s.current.patchSet == nil {
 		return nil, fmt.Errorf("open a patch set in an editable backup first")
 	}
 	file := *s.current.file

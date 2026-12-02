@@ -1,12 +1,13 @@
 import { type ChangeEvent, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Group, Modal, NativeSelect, ScrollArea, Stack, Text } from '@mantine/core';
 import type { PatchSetPreview } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
-import type { ListedPatch, useBankFileSession } from '../useBankFileSession';
+import type { useWorkspaceSession } from '../../../app/useWorkspaceSession';
+import type { ListedPatch } from '../patchEdits';
 import { memoryLabel, patchName, slotLabel } from './patchLabels';
 import styles from './PatchList.module.css';
 
 type PatchSetActions = Pick<
-  ReturnType<typeof useBankFileSession>['patchEditor'],
+  ReturnType<typeof useWorkspaceSession>['patchEditor'],
   'exportPatchSet' | 'openPatchSet' | 'importPatchSet'
 >;
 

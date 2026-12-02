@@ -1,0 +1,30 @@
+.deviceLoadProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  width: clamp(125px, 30vw, 240px);
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.deviceProgressPending {
+  transform: translateX(150%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deviceProgressPending {
+    animation: deviceProgressSlide 1.4s linear 3;
+  }
+}
+
+@keyframes deviceProgressSlide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(400%);
+  }
+}

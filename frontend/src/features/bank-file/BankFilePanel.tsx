@@ -1,22 +1,20 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ChartLineIcon } from '@phosphor-icons/react/dist/csr/ChartLine';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { Alert, Button, Loader, Splitter, type SplitterProps } from '@mantine/core';
 import { useElementSize, useLocalStorage } from '@mantine/hooks';
 import { Mode } from '../../../bindings/github.com/Dava96/bir-200-core/ambience/models';
 import type { PatchView } from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import type { useWorkspaceSession } from '../../app/useWorkspaceSession';
 import { AmpEditor } from './amp/AmpEditor';
 import { CabEditor } from './cabinet/CabEditor';
-import { memoryLabel, PatchList } from './patch-list/PatchList';
+import { memoryLabel } from './patch-list/patchLabels';
+import { PatchList } from './patch-list/PatchList';
 import { PatchNameInput } from './patch-list/PatchNameInput';
-import { ResponseGraph } from './response/ResponseGraph';
 import { SignalChain, type SignalBlock } from './signal-chain/SignalChain';
 import { AmbienceEditor, EQEditor, LoopEditor, NoiseEditor } from './signal-chain/SignalInspector';
-import type { useBankFileSession } from './useBankFileSession';
 import styles from './bankFilePanel.module.css';
 
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
-const responseIcon = <ChartLineIcon size={16} aria-hidden />;
 const initialBlock: SignalBlock = { section: 'amp' };
 const defaultChainHeight = 258;
 const minChainHeight = 112;
@@ -25,7 +23,7 @@ const dividerSize = 6;
 const resizeStep = '8px';
 const resizeShiftStep = '32px';
 
-type Editor = ReturnType<typeof useBankFileSession>['patchEditor'];
+type Editor = ReturnType<typeof useWorkspaceSession>['patchEditor'];
 type Props = {
   editor: Editor;
   openFile: () => void;
@@ -153,7 +151,6 @@ function PatchWorkspace({ editor, openFile }: Props) {
     nameLimits,
   } = editor;
   const [block, setBlock] = useState(initialBlock);
-  const [showResponse, setShowResponse] = useState(false);
   const [storedChainHeight, setStoredChainHeight] = useLocalStorage<number | null>({
     key: 'bir-200-signal-chain-height',
     defaultValue: null,
@@ -193,16 +190,14 @@ function PatchWorkspace({ editor, openFile }: Props) {
   }, [setStoredChainHeight]);
 
   const changeName = useCallback((name: string) => edit('name', name), [edit]);
-  const toggleResponse = useCallback(() => setShowResponse((visible) => !visible), []);
 
   if (!options || !selected || !nameLimits) {
     return (
       <div className={styles.emptyEditor}>
-        <h2>{options ? 'No patches in this backup' : 'Open an IR-200 backup'}</h2>
+        <h2>{options ? 'No patches in this backup' : 'Open a backup or connect an IR-200'}</h2>
         {options ? null : (
           <>
-            <p>Browse and edit the patches stored in an .alb file.</p>
-            <Button loading={opening} onClick={openFile} leftSection={openIcon}>
+            <Button loading={opening} disabled={pending} onClick={openFile} leftSection={openIcon}>
               Open .alb backup
             </Button>
           </>
@@ -226,20 +221,8 @@ function PatchWorkspace({ editor, openFile }: Props) {
           />
         </h2>
         <output className={styles.unsavedStatus}>{dirty ? 'Unsaved changes' : ''}</output>
-        <Button
-          className={styles.responseButton}
-          variant={showResponse ? 'light' : 'default'}
-          size="compact-sm"
-          leftSection={responseIcon}
-          aria-pressed={showResponse}
-          aria-controls="patch-response"
-          disabled={!view}
-          onClick={toggleResponse}
-        >
-          Response
-        </Button>
       </div>
-      <div className={styles.editorScroll} hidden={Boolean(view) && !showResponse}>
+      <div className={styles.editorScroll} hidden={Boolean(view)}>
         {patchError ? (
           <div className={styles.inspector}>
             <Alert color="red" role="alert">
@@ -255,17 +238,8 @@ function PatchWorkspace({ editor, openFile }: Props) {
             <Loader size="sm" aria-label="Loading patch" />
           </output>
         ) : null}
-        <div className={styles.responsePanel} id="patch-response" hidden={!showResponse}>
-          {showResponse && view ? (
-            view.amp || view.cab ? (
-              <ResponseGraph key={selected.memory} amp={view.amp} cab={view.cab} />
-            ) : (
-              <output>Response unavailable for this patch.</output>
-            )
-          ) : null}
-        </div>
       </div>
-      {view && !showResponse ? (
+      {view ? (
         <Splitter
           ref={splitterRef}
           className={styles.splitWorkspace}
@@ -327,7 +301,7 @@ export function BankFilePanel({ editor, openFile }: Props) {
         preparePatch={editor.preparePatch}
         canCopyWithUserIRs={editor.canCopyWithUserIRs}
         replacePatch={editor.replacePatch}
-        patchSetActions={editor}
+        patchSetActions={editor.supportsPatchFiles ? editor : null}
         disabled={editor.pending}
         readOnly={editor.disabled}
       />
