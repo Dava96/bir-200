@@ -1,4 +1,4 @@
-import type { ListedPatch } from '../useBankFileSession';
+import type { ListedPatch } from '../patchEdits';
 
 export function memoryLabel(memory: number) {
   return String(memory).padStart(3, '0');

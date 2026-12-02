@@ -1,6 +1,7 @@
 package bankfile
 
 import (
+	"context"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/ir"
 )
 
 const sharedPatchPrefix = "BIR-200 Patch: "
@@ -108,8 +110,29 @@ func (s *Service) SharePatch(edit PatchEdit) (*SharedPatch, error) {
 }
 
 func (s *Service) CopyWithUserIRsAvailable(edit PatchEdit) bool {
-	_, err := s.SharePatchWithUserIRs(edit)
-	return err == nil
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil {
+		return false
+	}
+	if s.current.device == nil || s.current.file.ImpulseResponseData != nil {
+		_, err := s.sharePatchLocked(edit, patchWithUserIRs)
+		return err == nil
+	}
+	data, err := edit.patch(s.current.file)
+	if err != nil || data.patch.Validate() != nil {
+		return false
+	}
+	slots, err := data.patch.Cabinet().ActiveUserIRSlots()
+	if err != nil || slots == [2]int{} {
+		return false
+	}
+	for _, slot := range slots {
+		if slot != 0 && s.current.irMetadata[slot-1].Filename == "" && data.bundle == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) SharePatchWithUserIRs(edit PatchEdit) (*SharedPatch, error) {
@@ -123,6 +146,10 @@ func (s *Service) DuplicatePatch(edit PatchEdit) (*SharedPatch, error) {
 func (s *Service) sharePatch(edit PatchEdit, mode patchShareMode) (*SharedPatch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.sharePatchLocked(edit, mode)
+}
+
+func (s *Service) sharePatchLocked(edit PatchEdit, mode patchShareMode) (*SharedPatch, error) {
 	if s.current == nil {
 		return nil, fmt.Errorf("open a backup first")
 	}
@@ -136,7 +163,19 @@ func (s *Service) sharePatch(edit PatchEdit, mode patchShareMode) (*SharedPatch,
 	if mode == patchSettingsOnly || (mode == patchDuplicate && (data.bundle == nil || !patchUsesUserIR(data.patch))) {
 		return newSharedPatch(data.patch, nil)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), deviceTimeout)
+	defer cancel()
+	if data.bundle != nil {
+		if err := s.current.loadUserIRs(ctx); err != nil {
+			return nil, err
+		}
+	}
 	file := *s.current.file
+	if s.current.device != nil && data.bundle == nil {
+		if err := s.current.readPatchIRs(ctx, &file, data.patch); err != nil {
+			return nil, err
+		}
+	}
 	if data.bundle != nil {
 		if err := file.ApplyPatchBundleIRs(data.bundle); err != nil {
 			return nil, err
@@ -156,6 +195,29 @@ func (s *Service) sharePatch(edit PatchEdit, mode patchShareMode) (*SharedPatch,
 	return shared, nil
 }
 
+func (s *session) readPatchIRs(ctx context.Context, file *backup.File, patch *bank.Patch) error {
+	active, err := patch.Cabinet().ActiveUserIRSlots()
+	if err != nil {
+		return err
+	}
+	metadata := s.editorIRMetadata()
+	file.ImpulseResponseData = make([]ir.Slot, len(metadata))
+	for _, slot := range active {
+		if slot == 0 || file.ImpulseResponseData[slot-1] != nil {
+			continue
+		}
+		data, err := s.device.port.ReadUserIR(ctx, slot)
+		if err != nil {
+			return fmt.Errorf("read user IR slot %d: %w", slot, err)
+		}
+		if irMetadata(data) != metadata[slot-1] {
+			return fmt.Errorf("user IR slot %d changed. Reload the IR-200 before continuing", slot)
+		}
+		file.ImpulseResponseData[slot-1] = data
+	}
+	return nil
+}
+
 func (s *Service) ReadSharedPatch(text string, pending []PatchEdit) (*SharedPatch, error) {
 	data, err := decodeSharedPatch(text)
 	if err != nil {
@@ -168,6 +230,11 @@ func (s *Service) ReadSharedPatch(text string, pending []PatchEdit) (*SharedPatc
 	defer s.mu.Unlock()
 	if s.current == nil {
 		return nil, fmt.Errorf("open a backup first")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), deviceTimeout)
+	defer cancel()
+	if err := s.current.loadUserIRs(ctx); err != nil {
+		return nil, err
 	}
 	file := *s.current.file
 	if err := applyPendingPatchIRs(&file, pending); err != nil {

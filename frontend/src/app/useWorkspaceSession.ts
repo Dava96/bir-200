@@ -1,37 +1,47 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Clipboard, Events } from '@wailsio/runtime';
-import { BankfileCloseRequested } from '../../../bindings/events';
+import {
+  BankfileCloseRequested,
+  BankfileDeviceLoadProgress,
+  BankfileDeviceRestoreStarted,
+} from '../../bindings/events';
 import {
   Service,
   type CabOption,
   type DeviceSettingsEdit,
   type EQSettings,
   type PatchEdit,
-  type PatchRow,
   type PatchView,
   type SharedPatch,
   type Summary,
-} from '../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+  type WAVFile,
+} from '../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import {
   applyPatchDraft,
   commitPatchEdits,
   patchEdit,
+  type ListedPatch,
+  type PatchAction,
   type PatchDetails,
   type PatchDetailsByMemory,
   type PatchDrafts,
   type PatchEditSection,
   updatePatchDraft,
-} from './patchEdits';
+} from '../features/bank-file/patchEdits';
 
-type Source = 'file' | 'recovery';
+type Source = 'file' | 'recovery' | 'connect' | 'disconnect' | 'import';
 type Confirmation = Source | 'close';
-type Operation = Source | 'save' | 'patch-file';
-export type PatchAction = 'copy' | 'copy-with-user-irs' | 'paste' | 'duplicate' | 'delete';
+type Operation = Source | 'save' | 'export' | 'wav' | 'choose-wav' | 'prepare-patch' | 'patch-file';
+type WAVDestination = { slot: number; channel: number };
+const openSource = {
+  file: Service.Open,
+  recovery: Service.OpenRecovery,
+  connect: Service.ConnectDevice,
+  import: Service.ImportDeviceBackup,
+};
 
 const emptyDeviceEdit: DeviceSettingsEdit = { values: {}, eq: null, midiMap: {} };
 const emptyPatches: NonNullable<Summary['patches']> = [];
-
-export type ListedPatch = PatchRow & { slot: number };
 
 function hasDeviceEdits(draft: DeviceSettingsEdit) {
   return (
@@ -49,7 +59,7 @@ function errorMessage(cause: unknown) {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
-export function useBankFileSession() {
+export function useWorkspaceSession() {
   const [bank, setBank] = useState<Summary | null>(null);
   const [backupRevision, setBackupRevision] = useState(0);
   const [memory, setMemory] = useState<number | null>(null);
@@ -61,19 +71,29 @@ export function useBankFileSession() {
   const [deviceDraft, setDeviceDraft] = useState(emptyDeviceEdit);
   const [order, setOrder] = useState<number[] | null>(null);
   const [operation, setOperation] = useState<Operation | null>(null);
+  const [deviceLoadPercent, setDeviceLoadPercent] = useState<number | null>(null);
+  const [restoreStartedAt, setRestoreStartedAt] = useState<number | null>(null);
+  const [closePending, setClosePending] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [closeError, setCloseError] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [exportPath, setExportPath] = useState('');
+  const [wavFile, setWAVFile] = useState<WAVFile | null>(null);
   const [patchNotice, setPatchNotice] = useState('');
+  const [liveNotice, setLiveNotice] = useState('');
   const [recoveryPath, setRecoveryPath] = useState('');
   const generation = useRef(0);
   const loadingPatches = useRef(new Set<number>());
   const currentDrafts = useRef<PatchDrafts>({});
   const currentDeviceDraft = useRef(emptyDeviceEdit);
   const currentOrder = useRef<number[] | null>(null);
+  const pendingPreviews = useRef(new Map<number, PatchEdit>());
+  const previewInProgress = useRef<Promise<void> | null>(null);
   const operationInProgress = useRef(false);
   const closeAfterOperation = useRef(false);
   const closing = useRef(false);
+  const closeTrigger = useRef<HTMLElement | null>(null);
 
   const storedPatches = bank?.patches ?? emptyPatches;
   const patches = useMemo<ListedPatch[]>(
@@ -97,24 +117,81 @@ export function useBankFileSession() {
   const dirty = order !== null || Object.keys(drafts).length > 0 || deviceDirty;
   const disabled = Boolean(operation || bank?.readOnly);
 
-  const closeApp = useCallback(() => {
+  const queuePreview = useCallback((edit: PatchEdit) => {
+    pendingPreviews.current.set(edit.memory, edit);
+    if (previewInProgress.current) {
+      return;
+    }
+    const preview = async () => {
+      let next = pendingPreviews.current.values().next().value;
+      while (next) {
+        pendingPreviews.current.delete(next.memory);
+        try {
+          const message = await Service.PreviewPatch(next);
+          if (!pendingPreviews.current.has(next.memory)) {
+            const slot = String(next.memory).padStart(3, '0');
+            setLiveNotice(
+              message ||
+                (currentDrafts.current[next.memory]
+                  ? `Live preview on memory ${slot} · unwritten`
+                  : '')
+            );
+          }
+        } catch (cause) {
+          if (!pendingPreviews.current.has(next.memory)) {
+            setLiveNotice(`Live preview failed. ${errorMessage(cause)}`);
+          }
+        }
+        next = pendingPreviews.current.values().next().value;
+      }
+      previewInProgress.current = null;
+    };
+    previewInProgress.current = preview();
+  }, []);
+
+  const closeApp = useCallback((skipPreviewCleanup = false) => {
     if (closing.current) {
       return;
     }
     closing.current = true;
-    void Service.ConfirmClose().catch((cause: unknown) => {
+    setConfirmation(null);
+    setCloseError('');
+    pendingPreviews.current.clear();
+    void (async () => {
+      await previewInProgress.current;
+      await Service.ConfirmClose(skipPreviewCleanup);
+    })().catch((cause: unknown) => {
       closing.current = false;
-      setError(errorMessage(cause));
+      setCloseError(errorMessage(cause));
     });
   }, []);
 
+  const closeWithoutPreviewCleanup = useCallback(() => closeApp(true), [closeApp]);
+  const dismissCloseError = useCallback(() => {
+    setCloseError('');
+    const trigger = closeTrigger.current;
+    closeTrigger.current = null;
+    return trigger;
+  }, []);
+
   const requestClose = useCallback(() => {
+    if (closeError || closing.current) {
+      return;
+    }
     const field = document.activeElement;
+    if (
+      field instanceof HTMLElement &&
+      field !== document.body &&
+      !field.closest('[role="dialog"]')
+    ) {
+      closeTrigger.current = field;
+    }
     if (field instanceof HTMLInputElement && field.hasAttribute('data-commit-on-blur')) {
       field.blur();
     }
     if (operationInProgress.current) {
       closeAfterOperation.current = true;
+      setClosePending(true);
     } else if (
       currentOrder.current ||
       Object.keys(currentDrafts.current).length > 0 ||
@@ -124,18 +201,23 @@ export function useBankFileSession() {
     } else {
       closeApp();
     }
-  }, [closeApp]);
+  }, [closeApp, closeError]);
 
   useEffect(() => Events.On(BankfileCloseRequested, requestClose), [requestClose]);
 
-  const finishOperation = useCallback(() => {
-    operationInProgress.current = false;
-    setOperation(null);
-    if (closeAfterOperation.current) {
+  const finishOperation = useCallback(
+    (allowQueuedClose = true) => {
+      operationInProgress.current = false;
+      setOperation(null);
+      const shouldClose = closeAfterOperation.current && allowQueuedClose;
       closeAfterOperation.current = false;
-      requestClose();
-    }
-  }, [requestClose]);
+      setClosePending(false);
+      if (shouldClose) {
+        requestClose();
+      }
+    },
+    [requestClose]
+  );
 
   const updateDrafts = useCallback((next: PatchDrafts) => {
     currentDrafts.current = next;
@@ -208,19 +290,46 @@ export function useBankFileSession() {
   }, [loadPatch, memory]);
 
   const open = useCallback(
-    async (source: Source) => {
+    async (target: Source | WAVDestination) => {
       if (operationInProgress.current || closing.current) {
         return;
       }
       operationInProgress.current = true;
       setConfirmation(null);
+      const source = typeof target === 'string' ? target : 'wav';
       setOperation(source);
       setError('');
       setPatchNotice('');
+      setDeviceLoadPercent(null);
+      setRestoreStartedAt(null);
+      const stopLoadProgress =
+        source === 'connect' || source === 'import'
+          ? Events.On(BankfileDeviceLoadProgress, ({ data }) => {
+              if (data.Total > 0) {
+                const percent = Math.floor((data.Loaded * 100) / data.Total);
+                setDeviceLoadPercent((current) => Math.max(current ?? 0, percent));
+              }
+            })
+          : undefined;
+      const stopRestoreStarted =
+        source === 'import'
+          ? Events.On(BankfileDeviceRestoreStarted, () => setRestoreStartedAt(performance.now()))
+          : undefined;
+      let allowQueuedClose = true;
       try {
-        const opened = source === 'file' ? await Service.Open() : await Service.OpenRecovery();
-        if (!opened) {
-          return;
+        await previewInProgress.current;
+        setLiveNotice('');
+        let opened: Summary | null = null;
+        if (target === 'disconnect') {
+          setPatchNotice(await Service.DisconnectDevice());
+        } else {
+          opened =
+            typeof target !== 'string'
+              ? await Service.ImportDeviceWAV(target.slot, target.channel)
+              : await openSource[target]();
+          if (!opened) {
+            return;
+          }
         }
         generation.current++;
         loadingPatches.current = new Set();
@@ -232,16 +341,25 @@ export function useBankFileSession() {
         updateOrder(null);
         setDetails({});
         setSaved(false);
+        setExportPath('');
         setRecoveryPath('');
-        const first = opened.patches?.[0]?.memory ?? null;
+        if (source === 'import') {
+          setPatchNotice('Backup restored to IR-200.');
+        } else if (source === 'wav') {
+          setPatchNotice('Impulse response imported to IR-200.');
+        }
+        const first = opened?.selectedMemory || opened?.patches?.[0]?.memory || null;
         setMemory(first);
         if (first !== null) {
           void loadPatch(first);
         }
       } catch (cause) {
         setError(errorMessage(cause));
+        allowQueuedClose = source !== 'import';
       } finally {
-        finishOperation();
+        stopLoadProgress?.();
+        stopRestoreStarted?.();
+        finishOperation(allowQueuedClose);
       }
     },
     [finishOperation, loadPatch, updateDeviceDraft, updateDrafts, updateOrder]
@@ -253,6 +371,7 @@ export function useBankFileSession() {
         return;
       }
       if (
+        source === 'import' ||
         currentOrder.current ||
         Object.keys(currentDrafts.current).length > 0 ||
         hasDeviceEdits(currentDeviceDraft.current)
@@ -266,6 +385,48 @@ export function useBankFileSession() {
   );
   const openFile = useCallback(() => requestOpen('file'), [requestOpen]);
   const openRecovery = useCallback(() => requestOpen('recovery'), [requestOpen]);
+  const connectDevice = useCallback(() => requestOpen('connect'), [requestOpen]);
+  const disconnectDevice = useCallback(() => requestOpen('disconnect'), [requestOpen]);
+  const importDeviceBackup = useCallback(() => requestOpen('import'), [requestOpen]);
+  const chooseDeviceWAV = useCallback(async () => {
+    if (operationInProgress.current || closing.current) {
+      return;
+    }
+    operationInProgress.current = true;
+    setOperation('choose-wav');
+    setError('');
+    try {
+      setWAVFile(await Service.ChooseDeviceWAV());
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      finishOperation();
+    }
+  }, [finishOperation]);
+  const closeWAV = useCallback(() => setWAVFile(null), []);
+  const importDeviceWAV = useCallback(
+    (slot: number, channel: number) => {
+      closeWAV();
+      void open({ slot, channel });
+    },
+    [closeWAV, open]
+  );
+  const exportDeviceBackup = useCallback(async () => {
+    if (operationInProgress.current || closing.current) {
+      return;
+    }
+    operationInProgress.current = true;
+    setOperation('export');
+    setError('');
+    setExportPath('');
+    try {
+      setExportPath(await Service.ExportDeviceBackup());
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      finishOperation();
+    }
+  }, [finishOperation]);
   const cancelConfirmation = useCallback(() => setConfirmation(null), []);
   const confirmDiscard = useCallback(() => {
     if (confirmation === 'close') {
@@ -290,9 +451,13 @@ export function useBankFileSession() {
         return;
       }
       setSaved(false);
-      updateDrafts(updatePatchDraft(currentDrafts.current, memory, original, section, value));
+      const next = updatePatchDraft(currentDrafts.current, memory, original, section, value);
+      updateDrafts(next);
+      if (bank?.connected) {
+        queuePreview(next[memory] ?? patchEdit(memory));
+      }
     },
-    [memory, original, disabled, updateDrafts]
+    [bank?.connected, memory, original, disabled, queuePreview, updateDrafts]
   );
   const editMemoryControl = useCallback(
     (key: string, value: number) => {
@@ -364,6 +529,7 @@ export function useBankFileSession() {
       return null;
     }
     operationInProgress.current = true;
+    setOperation('prepare-patch');
     setError('');
     setPatchNotice('');
     try {
@@ -413,7 +579,7 @@ export function useBankFileSession() {
   };
 
   const exportPatchSet = (memories: number[], includeUserIRs: boolean) => {
-    if (!bank || operationInProgress.current || closing.current) {
+    if (!bank || bank.connected || operationInProgress.current || closing.current) {
       return Promise.resolve(false);
     }
     return runPatchFile(async () => {
@@ -431,7 +597,13 @@ export function useBankFileSession() {
   };
 
   const openPatchSet = async () => {
-    if (!bank || bank.readOnly || operationInProgress.current || closing.current) {
+    if (
+      !bank ||
+      bank.connected ||
+      bank.readOnly ||
+      operationInProgress.current ||
+      closing.current
+    ) {
       return null;
     }
     try {
@@ -443,7 +615,13 @@ export function useBankFileSession() {
   };
 
   const importPatchSet = (memories: number[]) => {
-    if (!bank || bank.readOnly || operationInProgress.current || closing.current) {
+    if (
+      !bank ||
+      bank.connected ||
+      bank.readOnly ||
+      operationInProgress.current ||
+      closing.current
+    ) {
       return Promise.resolve(false);
     }
     return runPatchFile(async () => {
@@ -481,10 +659,14 @@ export function useBankFileSession() {
     if (!view || disabled || operationInProgress.current || closing.current) {
       return;
     }
+    const replacement = { ...patchEdit(memory), replacement: shared.text };
     updateDrafts({
       ...currentDrafts.current,
-      [memory]: { ...patchEdit(memory), replacement: shared.text },
+      [memory]: replacement,
     });
+    if (bank?.connected) {
+      queuePreview(replacement);
+    }
     setReplacementDetails((current) => ({ ...current, [memory]: { view, irs: shared.irs ?? [] } }));
     setError('');
     setSaved(false);
@@ -507,8 +689,10 @@ export function useBankFileSession() {
     operationInProgress.current = true;
     setOperation('save');
     setError('');
+    setExportPath('');
     setPatchNotice('');
     try {
+      await previewInProgress.current;
       const result = await Service.Save(edits, reordered ?? [], device);
       setRecoveryPath(result.recoveryPath);
       if (result.failure) {
@@ -522,9 +706,13 @@ export function useBankFileSession() {
             patches: result.patches,
             deviceSettings: result.deviceSettings,
             cabOptions: result.cabOptions,
+            userIRSlots: result.userIRSlots,
           }
       );
-      if ((reordered || Object.keys(replacementDetails).length > 0) && memory !== null) {
+      if (
+        (bank?.connected || reordered || Object.keys(replacementDetails).length > 0) &&
+        memory !== null
+      ) {
         generation.current++;
         loadingPatches.current = new Set();
         const slot = reordered ? reordered.indexOf(memory) + 1 : memory;
@@ -539,12 +727,15 @@ export function useBankFileSession() {
       updateDeviceDraft(emptyDeviceEdit);
       updateOrder(null);
       setSaved(true);
+      setLiveNotice('');
+      setPatchNotice(result.warning);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
       finishOperation();
     }
   }, [
+    bank?.connected,
     disabled,
     finishOperation,
     loadPatch,
@@ -568,7 +759,8 @@ export function useBankFileSession() {
   return {
     bank,
     patchEditor: {
-      backupPath: bank?.path,
+      supportsPatchFiles: Boolean(bank && !bank.connected),
+      backupPath: bank?.connected ? `usb-${backupRevision}` : bank?.path,
       nameLimits: bank?.patchNames,
       options: bank && {
         ampModels: bank.ampModels,
@@ -611,13 +803,29 @@ export function useBankFileSession() {
     dirty,
     disabled,
     operation,
+    deviceLoadPercent,
+    restoreStartedAt,
+    closePending,
     error,
     saved,
     patchNotice,
+    liveNotice,
     recoveryPath,
     confirmation,
+    closeError,
+    closeWithoutPreviewCleanup,
+    dismissCloseError,
     openFile,
     openRecovery,
+    connectDevice,
+    disconnectDevice,
+    importDeviceBackup,
+    chooseDeviceWAV,
+    importDeviceWAV,
+    closeWAV,
+    wavFile,
+    exportDeviceBackup,
+    exportPath,
     cancelConfirmation,
     confirmDiscard,
     save,

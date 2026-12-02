@@ -29,10 +29,19 @@ func TestMain(m *testing.M) {
 		}
 		return fixture, nil
 	})
+	if trace := os.Getenv("BIR200_TEST_USB_IR_READS"); trace != "" {
+		var err error
+		editor, err = setupBombadilUSB(fixture, trace, os.Getenv("BIR200_TEST_USB_EXPORT"))
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
 	go func() {
 		var command [1]byte
 		if _, err := os.Stdin.Read(command[:]); err == nil {
-			editor.ConfirmClose()
+			if err := editor.ConfirmClose(false); err != nil {
+				log.Print(err)
+			}
 		}
 	}()
 	run(editor, application.WindowsOptions{

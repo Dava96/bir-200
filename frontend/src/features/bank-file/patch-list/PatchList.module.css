@@ -72,9 +72,6 @@
   overflow: auto;
   padding: 4px;
   margin: 0;
-}
-
-.importPreview {
   padding-inline-start: 1.5rem;
   font-size: var(--mantine-font-size-sm);
 }
@@ -84,6 +81,7 @@
 }
 
 .patchRows {
+  grid-row: -2 / -1;
   overflow-y: auto;
 }
 

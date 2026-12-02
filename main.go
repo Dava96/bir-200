@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 
+	"github.com/Dava96/bir-200-core/pedal"
 	"github.com/Dava96/bir-200/internal/bankfile"
 	"github.com/Dava96/bir-200/internal/responsepreview"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -25,6 +26,8 @@ func run(editor *bankfile.Service, windows application.WindowsOptions) {
 	const closeRequested = "bankfile:close-requested"
 	windows.DisabledFeatures = append(windows.DisabledFeatures, "msWebView2EnableMinimalWindow")
 	application.RegisterEvent[application.Void](closeRequested)
+	application.RegisterEvent[pedal.EditorProgress](bankfile.DeviceLoadProgressEvent)
+	application.RegisterEvent[application.Void](bankfile.DeviceRestoreStartedEvent)
 	canClose := func() bool {
 		if !bankfile.CloseNeedsApproval(editor) {
 			return true

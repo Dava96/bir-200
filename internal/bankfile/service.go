@@ -13,6 +13,8 @@ import (
 
 type Service struct {
 	chooseFile            func() (string, error)
+	chooseExport          func() (string, error)
+	connectDevice         func() (DevicePort, error)
 	mu                    sync.Mutex
 	current               *session
 	closeApprovalRequired atomic.Bool
@@ -23,10 +25,13 @@ type Summary struct {
 	Signal         SignalOptions    `json:"signal"`
 	Name           string           `json:"name"`
 	Path           string           `json:"path"`
+	SelectedMemory int              `json:"selectedMemory"`
 	ReadOnly       bool             `json:"readOnly"`
+	Connected      bool             `json:"connected"`
 	Patches        []PatchRow       `json:"patches"`
 	PatchNames     PatchNameLimits  `json:"patchNames"`
 	CabOptions     []CabOption      `json:"cabOptions"`
+	UserIRSlots    []UserIRSlot     `json:"userIRSlots"`
 	AmpModels      []AmpOption      `json:"ampModels"`
 	GainModes      []GainModeOption `json:"gainModes"`
 	GainMax        int              `json:"gainMax"`
@@ -39,10 +44,14 @@ func NewServiceWithPicker(chooseFile func() (string, error)) *Service {
 }
 
 func pickBackup() (string, error) {
+	return pickBackupFor("Open an IR-200 backup")
+}
+
+func pickBackupFor(title string) (string, error) {
 	app := application.Get()
 	return app.Dialog.OpenFile().
 		AttachToWindow(app.Window.Current()).
-		SetTitle("Open an IR-200 backup").
+		SetTitle(title).
 		AddFilter("IR-200 backup", "*.alb").
 		PromptForSingleSelection()
 }
@@ -90,8 +99,9 @@ func (s *Service) open(path string, readOnly bool) (*Summary, error) {
 		return nil, fmt.Errorf("decode backup: %w", err)
 	}
 
-	s.current = &session{path: path, file: file, contents: data, readOnly: readOnly}
-	s.closeApprovalRequired.Store(true)
+	if err := s.setSession(&session{path: path, file: file, contents: data, readOnly: readOnly}); err != nil {
+		return nil, err
+	}
 	return s.current.summary(), nil
 }
 
@@ -99,7 +109,7 @@ func (s *Service) Patch(memory int) (*PatchView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current == nil {
-		return nil, fmt.Errorf("open a backup first")
+		return nil, fmt.Errorf("open a backup or connect the IR-200 first")
 	}
 	patch, err := s.current.file.Patch(memory)
 	if err != nil {
@@ -112,7 +122,7 @@ func (s *Service) Save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.current == nil || s.current.readOnly {
-		return SaveResult{}, fmt.Errorf("open an editable backup first")
+		return SaveResult{}, fmt.Errorf("open an editable backup or connect the IR-200 first")
 	}
 	err := s.current.save(edits, order, device)
 	result := SaveResult{RecoveryPath: s.current.recoveryPath}
@@ -121,7 +131,11 @@ func (s *Service) Save(edits []PatchEdit, order []int, device DeviceSettingsEdit
 	} else {
 		result.Patches = s.current.patchRows()
 		result.DeviceSettings = s.current.deviceSettings()
-		result.CabOptions = cabinetOptions(s.current.file)
+		result.CabOptions = s.current.cabOptions()
+		if s.current.device != nil {
+			result.Warning = s.current.device.refreshWarning
+		}
+		result.UserIRSlots = s.current.userIRSlots()
 	}
 	return result, nil
 }
@@ -130,8 +144,22 @@ func CloseNeedsApproval(s *Service) bool {
 	return s.closeApprovalRequired.Load()
 }
 
-func (s *Service) ConfirmClose() {
+func (s *Service) ConfirmClose(skipPreviewCleanup bool) error {
+	s.mu.Lock()
+	var err error
+	if s.current != nil && s.current.device != nil {
+		if skipPreviewCleanup {
+			s.current.device.preview = nil
+		} else {
+			err = s.current.device.discardPreview()
+		}
+	}
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	if s.closeApprovalRequired.Swap(false) {
 		application.Get().Quit()
 	}
+	return nil
 }

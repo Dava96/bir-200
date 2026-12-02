@@ -142,6 +142,33 @@
   .toolbarActions button {
     padding-inline: 12px;
   }
+
+  .workspaceBrand {
+    gap: 8px;
+  }
+
+  .workspaceBrand h1 {
+    font-size: 22px;
+  }
+
+  .brandMark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .openedFile {
+    padding-left: 8px;
+  }
+
+  .sourceButton :global(.mantine-Button-section) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbarActions button {
+    padding-inline: 8px;
+  }
 }
 
 @media (max-width: 575px) {
@@ -155,10 +182,6 @@
     flex-basis: 100%;
     justify-content: flex-end;
     gap: 6px;
-  }
-
-  .toolbarActions button {
-    padding-inline: 8px;
   }
 }
 
@@ -215,6 +238,8 @@
 
 .editorStatus output:empty {
   position: absolute;
+  width: 1px;
+  height: 1px;
 }
 
 .focusRing:focus-visible {
