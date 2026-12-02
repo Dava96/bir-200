@@ -7,7 +7,8 @@ import type { PatchView } from '../../../bindings/github.com/Dava96/bir-200/inte
 import type { useWorkspaceSession } from '../../app/useWorkspaceSession';
 import { AmpEditor } from './amp/AmpEditor';
 import { CabEditor } from './cabinet/CabEditor';
-import { memoryLabel, PatchList } from './patch-list/PatchList';
+import { memoryLabel } from './patch-list/patchLabels';
+import { PatchList } from './patch-list/PatchList';
 import { PatchNameInput } from './patch-list/PatchNameInput';
 import { SignalChain, type SignalBlock } from './signal-chain/SignalChain';
 import { AmbienceEditor, EQEditor, LoopEditor, NoiseEditor } from './signal-chain/SignalInspector';
@@ -300,6 +301,8 @@ export function BankFilePanel({ editor, openFile }: Props) {
         preparePatch={editor.preparePatch}
         canCopyWithUserIRs={editor.canCopyWithUserIRs}
         replacePatch={editor.replacePatch}
+        patchSetActions={editor}
+        connected={editor.connected}
         disabled={editor.pending}
         readOnly={editor.disabled}
       />

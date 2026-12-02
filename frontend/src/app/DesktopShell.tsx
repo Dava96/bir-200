@@ -43,6 +43,7 @@ const operationLabel = {
   wav: 'Importing an impulse response to the IR-200…',
   'choose-wav': 'Choosing a WAV impulse response…',
   'prepare-patch': 'Preparing patch…',
+  'patch-file': 'Working with a patch file…',
 };
 const destinations = [
   { id: 'patches', label: 'Patches', Icon: ListBulletsIcon },

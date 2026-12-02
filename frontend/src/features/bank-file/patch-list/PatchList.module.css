@@ -1,6 +1,6 @@
 .patchList {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   border-right: 1px solid var(--editor-strong-line);
@@ -19,11 +19,69 @@
   margin: 0 13px 14px;
 }
 
+.patchFileActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 13px 10px;
+}
+
+.exportToolbar {
+  display: grid;
+  gap: 7px;
+  padding: 0 13px 9px;
+}
+
+.exportSelectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.exportSelectionActions output {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--editor-muted);
+}
+
+.exportRow {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 33px;
+  padding: 3px 14px;
+  border-bottom: 1px solid var(--editor-line);
+  cursor: pointer;
+}
+
+.exportRow:hover,
+.exportRow:focus-within {
+  background: var(--editor-hover);
+}
+
+.exportRow input {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  accent-color: var(--editor-accent);
+}
+
+.importPreview {
+  max-height: min(31vh, 16rem);
+  overflow: auto;
+  padding: 4px;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+  font-size: var(--mantine-font-size-sm);
+}
+
 .searchIcon {
   color: var(--editor-muted);
 }
 
 .patchRows {
+  grid-row: -2 / -1;
   overflow-y: auto;
 }
 
@@ -73,6 +131,10 @@
   font-size: 19px;
 }
 
+.patchListHeading[data-exporting] button {
+  flex-shrink: 0;
+}
+
 .patchListHeading span {
   color: var(--editor-muted);
   font-variant-numeric: tabular-nums;
@@ -108,6 +170,14 @@
 @media (590px < width <= 800px) {
   .patchListHeading {
     padding-inline: 11px;
+  }
+
+  .patchListHeading[data-exporting] {
+    gap: 4px;
+  }
+
+  .patchListHeading[data-exporting] h2 {
+    font-size: 16px;
   }
 
   .patchCount {

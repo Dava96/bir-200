@@ -21,6 +21,7 @@ type session struct {
 	path         string
 	recoveryPath string
 	file         *backup.File
+	patchSet     *backup.PatchSet
 	contents     []byte
 	readOnly     bool
 }

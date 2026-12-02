@@ -13,7 +13,9 @@ import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import {
   ActionIcon,
+  Alert,
   Button,
+  Checkbox,
   Group,
   Menu,
   Modal,
@@ -23,7 +25,10 @@ import {
   VisuallyHidden,
 } from '@mantine/core';
 import type { SharedPatch } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import type { useWorkspaceSession } from '../../../app/useWorkspaceSession';
 import type { ListedPatch, PatchAction } from '../patchEdits';
+import { memoryLabel, patchName, slotLabel } from './patchLabels';
+import { PatchSetImport } from './PatchSetImport';
 import styles from './PatchList.module.css';
 
 const searchIcon = <MagnifyingGlassIcon className={styles.searchIcon} size={16} aria-hidden />;
@@ -33,13 +38,7 @@ const menuOutsideEvents = ['mousedown', 'touchstart'];
 const confirmationCloseButton = { 'aria-label': 'Close patch confirmation' };
 const actions = ['duplicate', 'copy', 'copy-with-user-irs', 'paste', 'delete'] as const;
 
-export function memoryLabel(memory: number) {
-  return String(memory).padStart(3, '0');
-}
-
-function patchName(patch: ListedPatch) {
-  return patch.name || 'Unnamed patch';
-}
+export { memoryLabel } from './patchLabels';
 
 type Props = {
   patches: ListedPatch[];
@@ -50,6 +49,11 @@ type Props = {
   preparePatch: (action: PatchAction, patch: ListedPatch) => Promise<SharedPatch | null>;
   canCopyWithUserIRs: (memory: number) => Promise<boolean>;
   replacePatch: (memory: number, shared: SharedPatch) => void;
+  patchSetActions: Pick<
+    ReturnType<typeof useWorkspaceSession>['patchEditor'],
+    'exportPatchSet' | 'openPatchSet' | 'importPatchSet'
+  >;
+  connected: boolean;
   disabled: boolean;
   readOnly: boolean;
 };
@@ -60,10 +64,6 @@ type PatchConfirmation = {
   shared: SharedPatch;
 };
 
-function slotLabel(patch: ListedPatch) {
-  return `${memoryLabel(patch.slot)} — ${patchName(patch)}`;
-}
-
 export function PatchList({
   patches,
   selected,
@@ -73,6 +73,8 @@ export function PatchList({
   preparePatch,
   canCopyWithUserIRs,
   replacePatch,
+  patchSetActions,
+  connected,
   disabled,
   readOnly,
 }: Props) {
@@ -88,10 +90,19 @@ export function PatchList({
   const [confirmation, setConfirmation] = useState<PatchConfirmation | null>(null);
   const [copyWithUserIRs, setCopyWithUserIRs] = useState<ListedPatch | null>(null);
   const [destination, setDestination] = useState('');
+  const [exportSelection, setExportSelection] = useState<Set<number> | null>(null);
+  const [exportFocus, setExportFocus] = useState<number | null>(null);
+  const [includeUserIRs, setIncludeUserIRs] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const exportTrigger = useRef<HTMLButtonElement>(null);
+  const savePatchFileButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const search = query.trim().toLowerCase();
-  const canReorder = !disabled && !readOnly && !search && patches.length > 1;
+  const exporting = exportSelection !== null;
+  const exportLocked = exportBusy || disabled;
+  const canReorder = !exporting && !disabled && !readOnly && !search && patches.length > 1;
   const active = patches.find((patch) => patch.memory === selected);
   const matches = useMemo(
     () =>
@@ -103,6 +114,103 @@ export function PatchList({
     [patches, search]
   );
   const tabStop = matches.find((patch) => patch.memory === selected)?.memory ?? matches[0]?.memory;
+  const exportTabStop = matches.find((patch) => patch.memory === exportFocus)?.memory ?? tabStop;
+
+  const beginExport = useCallback(() => {
+    setExportSelection(new Set(selected === null ? [] : [selected]));
+    setExportFocus(selected);
+    setIncludeUserIRs(false);
+    setExportError('');
+    searchInput.current?.focus();
+  }, [selected]);
+
+  const finishExport = useCallback(() => {
+    setExportSelection(null);
+    requestAnimationFrame(() => exportTrigger.current?.focus());
+  }, []);
+
+  const savePatchFile = useCallback(async () => {
+    if (exportLocked || !exportSelection?.size) {
+      return;
+    }
+    setExportBusy(true);
+    setExportError('');
+    let saved = false;
+    try {
+      const memories = patches
+        .filter((patch) => exportSelection.has(patch.memory))
+        .map((patch) => patch.memory);
+      saved = await patchSetActions.exportPatchSet(memories, includeUserIRs);
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setExportBusy(false);
+    }
+    if (saved) {
+      finishExport();
+    } else {
+      requestAnimationFrame(() => savePatchFileButton.current?.focus());
+    }
+  }, [exportLocked, exportSelection, finishExport, includeUserIRs, patches, patchSetActions]);
+
+  const changeExportSelection = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const { checked, value } = event.currentTarget;
+    const memory = Number(value);
+    setExportSelection((current) => {
+      const next = new Set(current);
+      if (checked) {
+        next.add(memory);
+      } else {
+        next.delete(memory);
+      }
+      return next;
+    });
+  }, []);
+
+  const selectMatches = useCallback(() => {
+    setExportSelection(
+      (current) => new Set([...(current ?? []), ...matches.map(({ memory }) => memory)])
+    );
+  }, [matches]);
+  const clearExportSelection = useCallback(() => setExportSelection(new Set()), []);
+  const changeIncludeUserIRs = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setIncludeUserIRs(event.currentTarget.checked);
+  }, []);
+  const focusExportRow = useCallback((event: React.FocusEvent<HTMLInputElement>) => {
+    setExportFocus(Number(event.currentTarget.value));
+  }, []);
+  const cancelExportWithEscape = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && exporting && !exportLocked) {
+        event.preventDefault();
+        event.stopPropagation();
+        finishExport();
+      }
+    },
+    [exporting, exportLocked, finishExport]
+  );
+
+  const exportKeyboard = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>) => {
+      cancelExportWithEscape(event);
+      const memory = Number(event.currentTarget.value);
+      const position = matches.findIndex((patch) => patch.memory === memory);
+      const positions: Record<string, number> = {
+        ArrowUp: Math.max(0, position - 1),
+        ArrowDown: Math.min(matches.length - 1, position + 1),
+        Home: 0,
+        End: matches.length - 1,
+      };
+      const next = matches[positions[event.key]];
+      if (next) {
+        event.preventDefault();
+        event.currentTarget.parentElement?.parentElement
+          ?.querySelector<HTMLInputElement>(`input[value="${next.memory}"]`)
+          ?.focus();
+      }
+    },
+    [cancelExportWithEscape, matches]
+  );
   const changeQuery = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     setQuery(event.currentTarget.value);
   }, []);
@@ -249,7 +357,10 @@ export function PatchList({
             { value: '', label: 'Select an existing memory', disabled: true },
             ...patches
               .filter((patch) => patch.memory !== duplicateSource)
-              .map((patch) => ({ value: String(patch.memory), label: slotLabel(patch) })),
+              .map((patch) => ({
+                value: String(patch.memory),
+                label: slotLabel(patch),
+              })),
           ]
         : [],
     [duplicateSource, patches]
@@ -329,35 +440,47 @@ export function PatchList({
 
   return (
     <aside className={styles.patchList} aria-label="Patches">
-      <div className={styles.patchListHeading}>
-        <h2>Patches</h2>
-        <Group gap={4} wrap="nowrap">
-          <span className={styles.patchCount}>{patches.length}</span>
-          <ActionIcon
-            size="sm"
+      <div className={styles.patchListHeading} data-exporting={exporting || undefined}>
+        <h2>{exporting ? 'Export patches' : 'Patches'}</h2>
+        {exporting ? (
+          <Button
+            size="compact-xs"
             variant="subtle"
-            color="gray"
-            aria-label="Move selected patch up"
-            title="Move selected patch up"
-            disabled={!canReorder || !active}
-            aria-disabled={active?.slot === 1 || undefined}
-            onClick={moveUp}
+            disabled={exportLocked}
+            onClick={finishExport}
+            onKeyDown={cancelExportWithEscape}
           >
-            <ArrowUpIcon size={15} aria-hidden />
-          </ActionIcon>
-          <ActionIcon
-            size="sm"
-            variant="subtle"
-            color="gray"
-            aria-label="Move selected patch down"
-            title="Move selected patch down"
-            disabled={!canReorder || !active}
-            aria-disabled={active?.slot === patches.length || undefined}
-            onClick={moveDown}
-          >
-            <ArrowDownIcon size={15} aria-hidden />
-          </ActionIcon>
-        </Group>
+            Cancel
+          </Button>
+        ) : (
+          <Group gap={4} wrap="nowrap">
+            <span className={styles.patchCount}>{patches.length}</span>
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              color="gray"
+              aria-label="Move selected patch up"
+              title="Move selected patch up"
+              disabled={!canReorder || !active}
+              aria-disabled={active?.slot === 1 || undefined}
+              onClick={moveUp}
+            >
+              <ArrowUpIcon size={15} aria-hidden />
+            </ActionIcon>
+            <ActionIcon
+              size="sm"
+              variant="subtle"
+              color="gray"
+              aria-label="Move selected patch down"
+              title="Move selected patch down"
+              disabled={!canReorder || !active}
+              aria-disabled={active?.slot === patches.length || undefined}
+              onClick={moveDown}
+            >
+              <ArrowDownIcon size={15} aria-hidden />
+            </ActionIcon>
+          </Group>
+        )}
       </div>
       <TextInput
         ref={searchInput}
@@ -369,7 +492,80 @@ export function PatchList({
         value={query}
         disabled={patches.length === 0}
         onChange={changeQuery}
+        onKeyDown={cancelExportWithEscape}
       />
+      {exportSelection ? (
+        <div className={styles.exportToolbar}>
+          <div className={styles.exportSelectionActions}>
+            <Button
+              size="compact-xs"
+              variant="default"
+              disabled={exportLocked || matches.length === 0}
+              onClick={selectMatches}
+              onKeyDown={cancelExportWithEscape}
+            >
+              {search ? 'Select matches' : 'Select all'}
+            </Button>
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              disabled={exportLocked || exportSelection.size === 0}
+              onClick={clearExportSelection}
+              onKeyDown={cancelExportWithEscape}
+            >
+              Clear
+            </Button>
+            <output>{exportSelection.size} selected</output>
+          </div>
+          <Checkbox
+            size="xs"
+            label="Include user IRs"
+            checked={includeUserIRs}
+            disabled={exportLocked}
+            onChange={changeIncludeUserIRs}
+            onKeyDown={cancelExportWithEscape}
+            description={
+              includeUserIRs ? 'Only include IRs you have permission to share.' : undefined
+            }
+          />
+          <Button
+            ref={savePatchFileButton}
+            size="compact-xs"
+            loading={exportBusy}
+            disabled={exportLocked || exportSelection.size === 0}
+            onClick={savePatchFile}
+            onKeyDown={cancelExportWithEscape}
+          >
+            Save patch file
+          </Button>
+          {exportError ? (
+            <Alert color="red" role="alert">
+              {exportError}
+            </Alert>
+          ) : null}
+        </div>
+      ) : (
+        <div className={styles.patchFileActions}>
+          <PatchSetImport
+            patches={patches}
+            selected={selected}
+            actions={patchSetActions}
+            connected={connected}
+            disabled={disabled}
+            readOnly={readOnly}
+          />
+          <Button
+            ref={exportTrigger}
+            size="compact-xs"
+            variant="default"
+            aria-label="Export patches"
+            disabled={disabled || patches.length === 0}
+            onClick={beginExport}
+          >
+            Export
+          </Button>
+        </div>
+      )}
       <Menu
         opened={menu !== null && !disabled}
         onClose={closeMenu}
@@ -382,9 +578,34 @@ export function PatchList({
         <Menu.Target>
           <span aria-hidden className={styles.menuAnchor} style={anchorStyle} />
         </Menu.Target>
-        <div className={styles.patchRows} onDragLeave={dragLeave} onContextMenu={targetPatch}>
+        <div
+          className={styles.patchRows}
+          onDragLeave={dragLeave}
+          onContextMenu={exporting ? undefined : targetPatch}
+        >
           {matches.map((patch, position) => {
             const dirty = isPatchDirty(patch);
+            if (exportSelection) {
+              return (
+                <label className={styles.exportRow} key={patch.memory}>
+                  <input
+                    type="checkbox"
+                    value={patch.memory}
+                    checked={exportSelection.has(patch.memory)}
+                    tabIndex={patch.memory === exportTabStop ? 0 : -1}
+                    disabled={exportLocked}
+                    aria-label={slotLabel(patch)}
+                    onFocus={focusExportRow}
+                    onChange={changeExportSelection}
+                    onKeyDown={exportKeyboard}
+                  />
+                  <span className={styles.memoryNumber}>{memoryLabel(patch.slot)}</span>
+                  <span className={styles.patchName} title={patchName(patch)}>
+                    {patchName(patch)}
+                  </span>
+                </label>
+              );
+            }
             return (
               <UnstyledButton
                 key={patch.memory}
