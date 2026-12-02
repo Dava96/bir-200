@@ -579,7 +579,7 @@ export function useWorkspaceSession() {
   };
 
   const exportPatchSet = (memories: number[], includeUserIRs: boolean) => {
-    if (!bank || bank.connected || operationInProgress.current || closing.current) {
+    if (!bank || operationInProgress.current || closing.current) {
       return Promise.resolve(false);
     }
     return runPatchFile(async () => {
@@ -597,13 +597,7 @@ export function useWorkspaceSession() {
   };
 
   const openPatchSet = async () => {
-    if (
-      !bank ||
-      bank.connected ||
-      bank.readOnly ||
-      operationInProgress.current ||
-      closing.current
-    ) {
+    if (!bank || bank.readOnly || operationInProgress.current || closing.current) {
       return null;
     }
     try {
@@ -615,13 +609,7 @@ export function useWorkspaceSession() {
   };
 
   const importPatchSet = (memories: number[]) => {
-    if (
-      !bank ||
-      bank.connected ||
-      bank.readOnly ||
-      operationInProgress.current ||
-      closing.current
-    ) {
+    if (!bank || bank.readOnly || operationInProgress.current || closing.current) {
       return Promise.resolve(false);
     }
     return runPatchFile(async () => {
@@ -645,10 +633,16 @@ export function useWorkspaceSession() {
         imported[number] = { view: patch.view, irs: patch.irs ?? [] };
       }
       updateDrafts(nextDrafts);
+      if (bank.connected) {
+        for (const number of memories) {
+          queuePreview(nextDrafts[number] ?? patchEdit(number));
+        }
+      }
       setReplacementDetails((current) => ({ ...current, ...imported }));
       setSaved(false);
+      const saveLabel = bank.connected ? 'Write to IR-200' : 'Save to File';
       setPatchNotice(
-        `Staged ${memories.length} ${memories.length === 1 ? 'patch' : 'patches'}. Choose Save to File to keep the changes.`
+        `Staged ${memories.length} ${memories.length === 1 ? 'patch' : 'patches'}. Choose ${saveLabel} to keep the changes.`
       );
       return true;
     });
@@ -759,7 +753,7 @@ export function useWorkspaceSession() {
   return {
     bank,
     patchEditor: {
-      supportsPatchFiles: Boolean(bank && !bank.connected),
+      connected: Boolean(bank?.connected),
       backupPath: bank?.connected ? `usb-${backupRevision}` : bank?.path,
       nameLimits: bank?.patchNames,
       options: bank && {
