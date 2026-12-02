@@ -1,4 +1,4 @@
-import { type ChangeEvent, type MouseEvent, useCallback, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Group, Modal, NativeSelect, ScrollArea, Stack, Text } from '@mantine/core';
 import type { PatchSetPreview } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import type { useWorkspaceSession } from '../../../app/useWorkspaceSession';
@@ -35,7 +35,7 @@ export function PatchSetImport({
   const [firstSlot, setFirstSlot] = useState(1);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const names = preview?.names ?? [];
   const destinations = patches.slice(firstSlot - 1, firstSlot - 1 + names.length);
@@ -51,26 +51,22 @@ export function PatchSetImport({
     [count, patches]
   );
 
-  const close = useCallback(() => {
-    setPreview(null);
+  const close = useCallback(() => setPreview(null), []);
+  const restoreFocus = useCallback(() => {
     requestAnimationFrame(() => trigger.current?.focus());
   }, []);
 
-  const openImport = useCallback(
-    async (event: MouseEvent<HTMLButtonElement>) => {
-      trigger.current = event.currentTarget;
-      const result = await actions.openPatchSet();
-      if (!result?.names?.length) {
-        requestAnimationFrame(() => trigger.current?.focus());
-        return;
-      }
-      const slot = patches.find((patch) => patch.memory === selected)?.slot ?? 1;
-      setFirstSlot(Math.min(slot, patches.length - result.names.length + 1));
-      setError('');
-      setPreview(result);
-    },
-    [actions, patches, selected]
-  );
+  const openImport = useCallback(async () => {
+    const result = await actions.openPatchSet();
+    if (!result?.names?.length) {
+      restoreFocus();
+      return;
+    }
+    const slot = patches.find((patch) => patch.memory === selected)?.slot ?? 1;
+    setFirstSlot(Math.min(slot, patches.length - result.names.length + 1));
+    setError('');
+    setPreview(result);
+  }, [actions, patches, restoreFocus, selected]);
 
   const changeFirstSlot = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
     setFirstSlot(Number(event.currentTarget.value));
@@ -96,6 +92,7 @@ export function PatchSetImport({
   return (
     <>
       <Button
+        ref={trigger}
         size="compact-xs"
         variant="default"
         aria-label="Import patches"
@@ -114,6 +111,7 @@ export function PatchSetImport({
         closeOnEscape={!locked}
         withCloseButton={!locked}
         returnFocus={false}
+        onExitTransitionEnd={restoreFocus}
         scrollAreaComponent={ScrollArea.Autosize}
         centered
       >
