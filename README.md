@@ -9,27 +9,13 @@
 
 BIR-200 is an independent desktop patch editor and librarian for the BOSS IR-200. Change amp models, cabinets, effects, and device settings in an `.alb` backup or directly over USB MIDI. Back up and restore the pedal, share patches, or upload WAV cabinet impulse responses. [BIR-200 Core](https://github.com/Dava96/bir-200-core) handles backup files and device communication.
 
-## Watch the demos
+## Demo video
 
-### Edit an ALB backup
+See how to split cabinets, write patches to the pedal over USB, and share a patch in chat. The demo ends with a comparison of BIR-200 and BOSS IR Loader.
 
-Open an IR-200 backup, rename a patch, adjust amp gain, and edit the headphone volume. The video also shows how to save the edits and reopen the original recovery copy.
+https://github.com/user-attachments/assets/d501034e-72a2-4ea2-8799-55ebc2872c55
 
-https://github.com/user-attachments/assets/e4a61fe7-a23f-454f-be37-423104168bb5
-
-### Edit a connected IR-200
-
-Change a patch's amp and cabinet over USB MIDI. Write the patch to the pedal, export an `.alb` backup, restore the original backup, and upload a WAV impulse response to an empty user IR slot.
-
-https://github.com/user-attachments/assets/1daf6642-dd7d-4d85-9227-925fa5e4166f
-
-### Share a patch
-
-Copy a patch to the clipboard and send the complete text. The recipient copies the text and selects **Paste** on a destination memory. Choose **Copy Patch with User IRs** to include the patch's user IRs.
-
-To share several patches, open an `.alb` backup or connect the IR-200 and choose **Export** in the patch list. Select the patches, decide whether to include their user IRs, and choose **Save patch file**. To apply a patch set, choose **Import**, review the destination memories, and stage the changes. Choose **Save to File** for a backup or **Write to IR-200** for a connected pedal.
-
-https://github.com/user-attachments/assets/3ffb1427-a467-4b6f-9f90-43445df520be
+[Watch with English captions on the showcase site](https://dava96.github.io/bir-200/#film).
 
 ## Get the app
 
@@ -68,6 +54,12 @@ To hear edits as you make them, select the same memory in BIR-200 and on the ped
 | Replace the audio in a user IR slot | **Import WAV impulse response…** |
 | Pick up changes made on the front panel | **Reload from IR-200** |
 | Close the USB session | **Disconnect** |
+
+## Share a patch
+
+Copy a patch to the clipboard and send the complete text. The recipient copies the text and selects **Paste** on a destination memory. Choose **Copy Patch with User IRs** to include the patch's user IRs.
+
+To share several patches, open an `.alb` backup or connect the IR-200 and choose **Export** in the patch list. Select the patches, decide whether to include their user IRs, and choose **Save patch file**. To apply a patch set, choose **Import**, review the destination memories, and stage the changes. Choose **Save to File** for a backup or **Write to IR-200** for a connected pedal.
 
 ## Build from source
 
