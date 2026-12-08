@@ -10,7 +10,7 @@ on:
       - 'Taskfile.yml'
       - '.github/workflows/showcase.yml'
   push:
-    branches: [main, codex/ir200-showcase]
+    branches: [main]
     paths:
       - 'showcase/**'
       - 'frontend/**'
@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: bir-200-showcase-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  group: bir-200-showcase-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -66,7 +66,7 @@ jobs:
 
   deploy:
     name: Publish to GitHub Pages
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/ir200-showcase')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

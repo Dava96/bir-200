@@ -18,7 +18,7 @@ Run `npm run build` in `showcase` to type-check and generate `dist/`. Run `npm r
 
 ## Publish with GitHub Pages
 
-The [showcase on GitHub Pages](https://dava96.github.io/bir-200/) uses **GitHub Actions** as its publishing source. The **BIR-200 showcase** workflow builds pull requests for review and publishes changes from `main` and `codex/ir200-showcase`. The showcase branch can publish while the desktop UI and showcase pull requests are under review. The `github-pages` environment allows deployments only from those two branches.
+The [showcase on GitHub Pages](https://dava96.github.io/bir-200/) uses **GitHub Actions** as its publishing source. The **BIR-200 showcase** workflow builds pull requests for review and publishes showcase changes from `main`. You can also run it manually on `main`. A new workflow run for a branch cancels its previous run so an older build cannot overwrite a newer deployment.
 
 ## Media and comparison
 
