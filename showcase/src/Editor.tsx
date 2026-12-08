@@ -117,7 +117,7 @@ export function Editor({
           >
             Save demo
           </Button>
-          <DisplaySettings />
+          <DisplaySettings preserveScrollbar />
         </div>
       </div>
       <div className={`${shell.main} ${styles.main}`}>

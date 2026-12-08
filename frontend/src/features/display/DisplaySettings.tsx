@@ -117,7 +117,11 @@ function CustomAccent() {
   );
 }
 
-export function DisplaySettings() {
+const preserveScrollbarProps = { removeScrollBar: false };
+
+export function DisplaySettings({
+  preserveScrollbar = false,
+}: { preserveScrollbar?: boolean } = {}) {
   const [opened, { open, close }] = useDisclosure(false);
   const [previewValue, setPreviewValue] = useState(55);
   const { colorScheme, setColorScheme } = useMantineColorScheme();
@@ -151,6 +155,7 @@ export function DisplaySettings() {
         onClose={close}
         title="Application settings"
         closeButtonProps={settingsCloseButton}
+        removeScrollProps={preserveScrollbar ? preserveScrollbarProps : undefined}
         centered
       >
         <Stack gap="lg">
