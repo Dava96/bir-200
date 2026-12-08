@@ -64,6 +64,8 @@ type Props = {
   view: PatchView;
   options: Pick<Summary, 'ampModels' | 'cabOptions' | 'signal'>;
   active: SignalBlock | null;
+  titleId?: string;
+  inspectorId?: string;
   draft: PatchEdit | undefined;
   onSelect: (block: SignalBlock) => void;
 };
@@ -240,7 +242,16 @@ function wires(output: Lanes, input: Lanes, part?: Wire[2]): Wire[] {
     : to.map((end) => [from[0], end, part]);
 }
 
-export function SignalChain({ view, options, active, draft, onSelect }: Props) {
+export function SignalChain({
+  view,
+  options,
+  active,
+  draft,
+  onSelect,
+  titleId = 'signal-chain-title',
+  inspectorId = 'patch-inspector',
+}: Props) {
+  const loopHintId = titleId === 'signal-chain-title' ? 'effects-loop-routing' : `${titleId}-loop`;
   const selectBlock = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const { section, channel } = event.currentTarget.dataset;
@@ -252,9 +263,9 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
   const stages = routingStages(view, options);
   const output = view.cab ? choiceLabel(cabinetModes, view.cab.outputMode) : undefined;
   return (
-    <section className={styles.chain} aria-labelledby="signal-chain-title">
+    <section className={styles.chain} aria-labelledby={titleId}>
       <div className={styles.topline}>
-        <h3 id="signal-chain-title">Signal chain</h3>
+        <h3 id={titleId}>Signal chain</h3>
         {output ? <span className={styles.routing}>Cabinet output · {output}</span> : null}
       </div>
       <div className={styles.canvas} data-external-loop={Boolean(view.loop) || undefined}>
@@ -295,8 +306,8 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                       className={loopRoute ? `${styles.block} ${styles.loopBlock}` : styles.block}
                       type="button"
                       aria-pressed={selected}
-                      aria-controls="patch-inspector"
-                      aria-describedby={loopRoute ? 'effects-loop-routing' : undefined}
+                      aria-controls={inspectorId}
+                      aria-describedby={loopRoute ? loopHintId : undefined}
                       aria-label={`${isLoop ? 'Send/Return, effects loop' : label}, ${detail}${state ? `, ${state}` : ''}${linked ? ', linked' : ''}${dirty ? ', unsaved changes' : ''}`}
                       title={`${label} · ${detail}${state ? ` · ${state}` : ''}${linked ? ' · Linked' : ''}${dirty ? ' · Unsaved changes' : ''}`}
                       data-signal-state={state}
@@ -306,7 +317,7 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                     >
                       {loopRoute ? (
                         <>
-                          <VisuallyHidden component="span" id="effects-loop-routing">
+                          <VisuallyHidden component="span" id={loopHintId}>
                             {describeLoop(loopRoute)}
                           </VisuallyHidden>
                           <EffectsLoopWiring {...loopRoute} />

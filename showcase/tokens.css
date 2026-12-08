@@ -1,0 +1,28 @@
+/* Hallmark · macrostructure: Product reveal + editorial comparison · tone: instrument workbench · anchor hue: lavender */
+:root {
+  --color-black: #000;
+  --color-night: #14191f;
+  --color-slate: #1b222b;
+  --color-panel: #202933;
+  --color-line: #3d4957;
+  --color-text: #f5f2ec;
+  --color-muted: #b5bfcc;
+  --color-guide: #f8cb76;
+  --color-guide-light-theme: #8b5600;
+  --color-accent: #d8ccff;
+  --color-accent-ink: #261b46;
+  --color-paper: #f5f1e9;
+  --color-paper-deep: #e9e4ed;
+  --color-supported: #205a40;
+  --color-unsupported: #913842;
+  --color-ink: #171923;
+  --color-ink-muted: #4d515a;
+  --color-paper-line: #cbc5bc;
+  --color-violet-spot: #6943d76e;
+  --color-stage-floor: #35215668;
+  --color-stage-edge: #b8abd14b;
+  --color-shadow: #0009;
+  --font-body: 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --radius-control: 5px;
+  --radius-panel: 8px;
+}

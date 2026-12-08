@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { Switch } from '@mantine/core';
 import type {
   CabOption,
@@ -17,6 +17,7 @@ const cabinetLabel = 'Cabinet / IR';
 
 type Props = {
   cab: CabSettings;
+  selectionId?: string;
   options: CabOption[] | null;
   channel: 'a' | 'b';
   levelMax: number;
@@ -56,6 +57,7 @@ function selectOptions(options: CabOption[], current: CabSettings['a']['selectio
 
 export function CabEditor({
   cab,
+  selectionId = 'cab-selection',
   options,
   channel,
   levelMax,
@@ -63,6 +65,7 @@ export function CabEditor({
   disabled,
   onChange,
 }: Props) {
+  const titleId = useId();
   const { controlStyle } = useDisplayPreferences();
   const settings = cab[channel];
   const available = options ?? emptyOptions;
@@ -83,8 +86,8 @@ export function CabEditor({
     }
   }
   return (
-    <section className={styles.editSection} aria-labelledby="cabinet-title">
-      <h3 id="cabinet-title">{cab.linked ? 'Cabinet A/B' : `Cabinet ${channel.toUpperCase()}`}</h3>
+    <section className={styles.editSection} aria-labelledby={titleId}>
+      <h3 id={titleId}>{cab.linked ? 'Cabinet A/B' : `Cabinet ${channel.toUpperCase()}`}</h3>
       <div className={`${styles.parameterGrid} ${styles.twoColumns}`}>
         <Switch
           label="Cabinet A/B Link"
@@ -102,9 +105,9 @@ export function CabEditor({
         />
       </div>
       <div className={`${styles.inlineControl} ${styles.cabSelect}`}>
-        <label htmlFor="cab-selection">{cabinetLabel}</label>
+        <label htmlFor={selectionId}>{cabinetLabel}</label>
         <SoundSelect
-          id="cab-selection"
+          id={selectionId}
           aria-label={cabinetLabel}
           value={String(settings.selection)}
           data={data}

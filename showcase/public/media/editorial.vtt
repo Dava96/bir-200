@@ -1,0 +1,59 @@
+WEBVTT
+
+00:00.000 --> 00:13.404
+[Encoder clicks as the LCD scrolls through letters.]
+Why be limited to such a small screen?
+
+00:13.404 --> 00:14.524
+[The LCD collapses to a line and powers off. A new screen powers on.]
+
+00:14.524 --> 00:20.424
+BIR-200 is an unofficial desktop editor for the BOSS IR-200.
+Edit amp, cabinet and effect settings from your computer.
+
+00:20.424 --> 00:24.824
+In the signal chain, open Cabinet A/B and turn off the link.
+
+00:24.824 --> 00:29.824
+Choose an IR for Cabinet B. Both cabinet paths stay visible.
+
+00:29.824 --> 00:35.224
+Write to IR-200 saves the changes to pedal memory.
+The USB device is simulated.
+
+00:35.224 --> 00:42.424
+Restore a full .alb backup to replace stored patches, settings and user IRs.
+The USB device is simulated.
+
+00:42.424 --> 00:48.124
+Copy Studio Clean with its user IRs.
+
+00:48.124 --> 00:49.224
+Maya asks about the lead sound.
+
+00:49.224 --> 00:51.274
+[Typing] Alex replies with Studio Clean.
+
+00:51.274 --> 00:54.124
+Alex pastes the full patch into the chat.
+
+00:54.124 --> 00:55.400
+Alex sends the patch.
+
+00:55.400 --> 00:57.724
+[Notification chime] Maya will try it in slot 002.
+
+00:57.724 --> 01:03.524
+In BIR-200, Maya pastes the patch into memory 002.
+
+01:03.524 --> 01:07.524
+Full USB backup. BOSS IR Loader took 5:02.
+BIR-200 took 0:36.
+
+01:07.524 --> 01:12.024
+Same-state restore. BOSS IR Loader took about 2:50.
+BIR-200 took about 1:15.
+
+01:12.024 --> 01:21.024
+Both apps load WAV IRs and back up or restore the pedal.
+BIR-200 also edits, writes and shares individual patches.

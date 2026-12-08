@@ -49,13 +49,14 @@ type Props = {
   preparePatch: (action: PatchAction, patch: ListedPatch) => Promise<SharedPatch | null>;
   canCopyWithUserIRs: (memory: number) => Promise<boolean>;
   replacePatch: (memory: number, shared: SharedPatch) => void;
-  patchSetActions: Pick<
+  patchSetActions?: Pick<
     ReturnType<typeof useWorkspaceSession>['patchEditor'],
     'exportPatchSet' | 'openPatchSet' | 'importPatchSet'
   >;
   connected: boolean;
   disabled: boolean;
   readOnly: boolean;
+  copyLabel?: string;
 };
 
 type PatchConfirmation = {
@@ -77,6 +78,7 @@ export function PatchList({
   connected,
   disabled,
   readOnly,
+  copyLabel = 'Copy',
 }: Props) {
   const [query, setQuery] = useState('');
   const [dropSlot, setDropSlot] = useState<number | null>(null);
@@ -130,7 +132,7 @@ export function PatchList({
   }, []);
 
   const savePatchFile = useCallback(async () => {
-    if (exportLocked || !exportSelection?.size) {
+    if (!patchSetActions || exportLocked || !exportSelection?.size) {
       return;
     }
     setExportBusy(true);
@@ -485,16 +487,18 @@ export function PatchList({
             >
               <ArrowDownIcon size={15} aria-hidden />
             </ActionIcon>
-            <PatchFileActions
-              patches={patches}
-              selected={selected}
-              actions={patchSetActions}
-              connected={connected}
-              disabled={disabled}
-              readOnly={readOnly}
-              trigger={actionsTrigger}
-              onExport={beginExport}
-            />
+            {patchSetActions ? (
+              <PatchFileActions
+                patches={patches}
+                selected={selected}
+                actions={patchSetActions}
+                connected={connected}
+                disabled={disabled}
+                readOnly={readOnly}
+                trigger={actionsTrigger}
+                onExport={beginExport}
+              />
+            ) : null}
           </Group>
         )}
       </div>
@@ -659,7 +663,7 @@ export function PatchList({
             value="copy"
             onClick={chooseAction}
           >
-            Copy
+            {copyLabel}
           </Menu.Item>
           {menu?.copyWithUserIRs ? (
             <Menu.Item value="copy-with-user-irs" onClick={chooseAction}>

@@ -1,4 +1,12 @@
-import { type UIEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type UIEvent,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { Alert, Button, Loader, Splitter, type SplitterProps } from '@mantine/core';
 import { useElementSize, useLocalStorage } from '@mantine/hooks';
@@ -26,10 +34,27 @@ const resizeStep = '8px';
 const resizeShiftStep = '32px';
 const splitterClasses = { thumb: styles.splitThumb };
 
-type Editor = ReturnType<typeof useWorkspaceSession>['patchEditor'];
+type DesktopEditor = ReturnType<typeof useWorkspaceSession>['patchEditor'];
+type PatchSetMethod = 'exportPatchSet' | 'openPatchSet' | 'importPatchSet';
+type Editor = Omit<DesktopEditor, PatchSetMethod | 'canCopyWithUserIRs'> &
+  Partial<Pick<DesktopEditor, PatchSetMethod>> & {
+    canCopyWithUserIRs: (memory: number) => Promise<boolean>;
+  };
+type WorkspaceGuide = {
+  target: string;
+  content: ReactNode;
+  reveal?: { pane: 'chain' | 'inspector'; selector: string };
+};
+
 type Props = {
   editor: Editor;
   openFile: () => void;
+  idPrefix?: string;
+  preferredBlock?: SignalBlock;
+  preferredChainHeight?: number;
+  listReadOnly?: boolean;
+  patchCopyLabel?: string;
+  renderGuide?: (view: PatchView, block: SignalBlock) => WorkspaceGuide | null;
 };
 
 function activeBlock(block: SignalBlock, view: PatchView): SignalBlock {
@@ -53,12 +78,14 @@ function PatchInspector({
   edit,
   view,
   active,
+  idPrefix,
 }: {
   options: NonNullable<Editor['options']>;
   disabled: Editor['disabled'];
   edit: Editor['edit'];
   view: PatchView;
   active: SignalBlock;
+  idPrefix: string;
 }) {
   const changeAmp = useCallback(
     (value: NonNullable<PatchView['amp']>) => edit('amp', value),
@@ -113,6 +140,7 @@ function PatchInspector({
     case 'cab':
       return view.cab ? (
         <CabEditor
+          selectionId={`${idPrefix}cab-selection`}
           cab={view.cab}
           options={options.cabOptions}
           channel={channel}
@@ -139,7 +167,14 @@ function PatchInspector({
   }
 }
 
-function PatchWorkspace({ editor, openFile }: Props) {
+function PatchWorkspace({
+  editor,
+  openFile,
+  idPrefix = '',
+  preferredBlock = initialBlock,
+  preferredChainHeight,
+  renderGuide,
+}: Props) {
   const {
     options,
     edit,
@@ -153,8 +188,12 @@ function PatchWorkspace({ editor, openFile }: Props) {
     opening,
     nameLimits,
   } = editor;
-  const [block, setBlock] = useState(initialBlock);
+  const [selection, setSelection] = useState({ preferredBlock, block: preferredBlock });
+  const block = selection.preferredBlock === preferredBlock ? selection.block : preferredBlock;
+  const chainId = `${idPrefix}patch-signal-chain`;
+  const inspectorId = `${idPrefix}patch-inspector`;
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const chainPaneRef = useRef<HTMLDivElement>(null);
   const inspectorScroll = useRef(0);
   const hasView = view !== null;
   const selectedMemory = selected?.memory;
@@ -180,27 +219,29 @@ function PatchWorkspace({ editor, openFile }: Props) {
         inspectorScroll.current = 0;
         inspectorRef.current?.scrollTo(0, 0);
       }
-      setBlock(next);
+      setSelection({ preferredBlock, block: next });
     },
-    [block, view]
+    [block, preferredBlock, view]
   );
   const [storedChainHeight, setStoredChainHeight] = useLocalStorage<number | null>({
-    key: 'bir-200-signal-chain-height',
+    key: `bir-200-${idPrefix}signal-chain-height`,
     defaultValue: null,
     getInitialValueInEffect: false,
   });
   const { ref: splitterRef, height: splitHeight } = useElementSize<HTMLDivElement>();
+  const responsiveHeight =
+    splitHeight > 0
+      ? Math.min(
+          defaultChainHeight,
+          Math.max(defaultShortChainHeight, Math.floor(splitHeight * defaultChainFraction))
+        )
+      : defaultChainHeight;
   const preferredHeight =
     typeof storedChainHeight === 'number' &&
     Number.isFinite(storedChainHeight) &&
     storedChainHeight >= minChainHeight
       ? storedChainHeight
-      : splitHeight > 0
-        ? Math.min(
-            defaultChainHeight,
-            Math.max(defaultShortChainHeight, Math.floor(splitHeight * defaultChainFraction))
-          )
-        : defaultChainHeight;
+      : (preferredChainHeight ?? responsiveHeight);
   const maxChainHeight = Math.max(minChainHeight, splitHeight - minInspectorHeight - dividerSize);
   const chainHeight = splitHeight > 0 ? Math.min(preferredHeight, maxChainHeight) : preferredHeight;
   const paneSizes = useMemo<SplitterProps['sizes']>(() => [`${chainHeight}px`, 100], [chainHeight]);
@@ -220,12 +261,40 @@ function PatchWorkspace({ editor, openFile }: Props) {
       'aria-label': 'Resize signal chain',
       'aria-description': 'Use the Up and Down arrow keys to resize.',
       className: styles.splitHandle,
-      'aria-controls': 'patch-signal-chain',
+      'aria-controls': chainId,
       onDoubleClick: () => setStoredChainHeight(null),
     };
-  }, [setStoredChainHeight]);
+  }, [chainId, setStoredChainHeight]);
 
   const changeName = useCallback((name: string) => edit('name', name), [edit]);
+
+  const active = view ? activeBlock(block, view) : block;
+  const guide = view && renderGuide?.(view, active);
+  const guidePane = guide?.reveal?.pane;
+  const guideSelector = guide?.reveal?.selector;
+  useLayoutEffect(() => {
+    if (!guidePane || !guideSelector) {
+      return;
+    }
+    const pane = guidePane === 'chain' ? chainPaneRef.current : inspectorRef.current;
+    const control = pane?.querySelector(guideSelector);
+    if (!pane || !control) {
+      return;
+    }
+    const viewport = pane.getBoundingClientRect();
+    const bounds = control.getBoundingClientRect();
+    const padding = 10;
+    if (bounds.top < viewport.top + padding) {
+      pane.scrollTop += bounds.top - viewport.top - padding;
+    } else if (bounds.bottom > viewport.bottom - padding) {
+      pane.scrollTop += bounds.bottom - viewport.bottom + padding;
+    }
+    if (bounds.left < viewport.left + padding) {
+      pane.scrollLeft += bounds.left - viewport.left - padding;
+    } else if (bounds.right > viewport.right - padding) {
+      pane.scrollLeft += bounds.right - viewport.right + padding;
+    }
+  }, [guidePane, guideSelector, selectedMemory]);
 
   if (!options || !selected || !nameLimits) {
     return (
@@ -242,7 +311,6 @@ function PatchWorkspace({ editor, openFile }: Props) {
     );
   }
 
-  const active = view ? activeBlock(block, view) : block;
   return (
     <>
       <div className={styles.patchHeading}>
@@ -258,8 +326,10 @@ function PatchWorkspace({ editor, openFile }: Props) {
         </h2>
         <output className={styles.unsavedStatus}>{dirty ? 'Unsaved changes' : ''}</output>
       </div>
+      {guide ? guide.content : null}
       <Splitter
         ref={splitterRef}
+        data-guide-target={guide ? guide.target : undefined}
         className={styles.splitWorkspace}
         classNames={splitterClasses}
         orientation="vertical"
@@ -273,15 +343,18 @@ function PatchWorkspace({ editor, openFile }: Props) {
         getHandleProps={getSplitterHandleProps}
       >
         <Splitter.Pane
+          ref={chainPaneRef}
           defaultSize={`${defaultChainHeight}px`}
           min={`${minChainHeight}px`}
           className={styles.splitPane}
-          id="patch-signal-chain"
+          id={chainId}
         >
           {view ? (
             <SignalChain
               view={view}
               options={options}
+              titleId={`${idPrefix}signal-chain-title`}
+              inspectorId={inspectorId}
               active={active}
               draft={editor.draft}
               onSelect={selectBlock}
@@ -293,7 +366,7 @@ function PatchWorkspace({ editor, openFile }: Props) {
           defaultSize={100}
           min={`${minInspectorHeight}px`}
           className={styles.splitInspector}
-          id="patch-inspector"
+          id={inspectorId}
           tabIndex={editor.readOnly ? 0 : undefined}
           role={editor.readOnly ? 'region' : undefined}
           aria-label={editor.readOnly ? 'Read-only patch settings' : undefined}
@@ -308,6 +381,7 @@ function PatchWorkspace({ editor, openFile }: Props) {
                 edit={edit}
                 view={view}
                 active={active}
+                idPrefix={idPrefix}
               />
             ) : loadingPatch ? (
               <output>
@@ -328,7 +402,24 @@ function PatchWorkspace({ editor, openFile }: Props) {
   );
 }
 
-export function BankFilePanel({ editor, openFile }: Props) {
+export function BankFilePanel({
+  editor,
+  openFile,
+  idPrefix,
+  preferredBlock,
+  preferredChainHeight,
+  listReadOnly,
+  patchCopyLabel,
+  renderGuide,
+}: Props) {
+  const { exportPatchSet, openPatchSet, importPatchSet } = editor;
+  const patchSetActions = useMemo(
+    () =>
+      exportPatchSet && openPatchSet && importPatchSet
+        ? { exportPatchSet, openPatchSet, importPatchSet }
+        : undefined,
+    [exportPatchSet, openPatchSet, importPatchSet]
+  );
   return (
     <div className={styles.workspaceBody}>
       <PatchList
@@ -341,13 +432,22 @@ export function BankFilePanel({ editor, openFile }: Props) {
         preparePatch={editor.preparePatch}
         canCopyWithUserIRs={editor.canCopyWithUserIRs}
         replacePatch={editor.replacePatch}
-        patchSetActions={editor}
+        patchSetActions={patchSetActions}
+        copyLabel={patchCopyLabel}
         connected={editor.connected}
         disabled={editor.pending}
-        readOnly={editor.disabled}
+        readOnly={listReadOnly ?? editor.disabled}
       />
       <section className={styles.workspaceEditor} aria-label="Patch editor">
-        <PatchWorkspace key={editor.backupPath} editor={editor} openFile={openFile} />
+        <PatchWorkspace
+          key={editor.backupPath}
+          editor={editor}
+          openFile={openFile}
+          idPrefix={idPrefix}
+          preferredBlock={preferredBlock}
+          preferredChainHeight={preferredChainHeight}
+          renderGuide={renderGuide}
+        />
       </section>
     </div>
   );
