@@ -1,0 +1,137 @@
+.example {
+  container: desktop-example / inline-size;
+  display: flex;
+  flex-direction: column;
+  height: 655px;
+  min-width: 0;
+  border: 1px solid var(--editor-strong-line);
+  border-radius: var(--radius-panel);
+  overflow: clip;
+}
+.example[data-editor-reveal] {
+  height: clamp(385px, 74svh, 640px);
+  box-shadow: 0 24px 76px var(--color-shadow);
+}
+.example .toolbar {
+  min-height: 64px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  gap: 7px 12px;
+}
+.brandName {
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.toolbar > :last-child {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.toolbar > :last-child button {
+  min-height: 31px;
+  height: 31px;
+  padding-inline: 9px;
+  font-size: 12px;
+}
+.example .main {
+  height: auto;
+  flex: 1;
+  min-height: 0;
+}
+.workspace > nav {
+  flex-basis: 44px;
+}
+.workspace > div {
+  min-width: 0;
+  grid-template-columns: clamp(130px, 22cqw, 232px) minmax(0, 1fr);
+}
+.shareAction {
+  border: 0;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--editor-text);
+  font: inherit;
+}
+.shareAction:hover {
+  text-decoration: underline;
+}
+@container desktop-example (max-width: 680px) {
+  .example .toolbar > :last-child {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .example .toolbar {
+    min-height: auto;
+    flex-wrap: wrap;
+  }
+}
+@container desktop-example (max-width: 460px) {
+  .example .workspace > nav {
+    flex-basis: 35px;
+  }
+  .example .workspace > nav > :is(a, button) {
+    width: 30px;
+    min-width: 30px;
+  }
+  .example .workspace > div {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 125px minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .example .toolbar > :last-child button {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  .example .toolbar > :last-child button :global(.mantine-Button-section) {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .example[data-editor-reveal] {
+    height: 760px;
+  }
+  .example .toolbar > :last-child button:disabled {
+    display: none;
+  }
+}
+@container desktop-example (width <= 900px) {
+  .workspace [aria-labelledby$='signal-chain-title'] {
+    --stage-gap: 15px;
+  }
+}
+.cabinetGuide {
+  --guide-ink: var(--color-guide);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 9px;
+  flex: none;
+  margin: 0 0 4px;
+  padding: 6px var(--editor-gutter);
+  border-block: 1px solid var(--editor-line);
+  color: var(--editor-text);
+  font-size: 13px;
+}
+.cabinetGuide strong {
+  color: var(--guide-ink);
+  white-space: nowrap;
+}
+.example [data-guide-target] {
+  --guide-ink: var(--color-guide);
+}
+:global([data-mantine-color-scheme='light']) .example [data-guide-target],
+:global([data-mantine-color-scheme='light']) .cabinetGuide {
+  --guide-ink: var(--color-guide-light-theme);
+}
+.example [data-guide-target='open-cabinet'] button[data-section='cab'],
+.example [data-guide-target='select-cabinet-b'] button[data-section='cab'][data-channel='b'],
+.example [data-guide-target='unlink-cabinet'] :global(.mantine-Switch-track),
+.example [data-guide-target='choose-cabinet-ir'] input[id$='cab-selection'] {
+  box-shadow: 0 0 0 2px var(--guide-ink);
+}

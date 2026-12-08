@@ -1,0 +1,5 @@
+{
+  "extends": "../frontend/tsconfig.json",
+  "compilerOptions": { "resolveJsonModule": true },
+  "include": ["src", "vite.config.ts"]
+}

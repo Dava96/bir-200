@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { SegmentedControl, Switch } from '@mantine/core';
 import type {
   AmpOption,
@@ -47,6 +47,9 @@ export function AmpEditor({
   disabled,
   onChange,
 }: Props) {
+  const titleId = useId();
+  const modelId = useId();
+  const gainModeId = useId();
   const { controlStyle } = useDisplayPreferences();
   const models = useMemo(
     () =>
@@ -69,12 +72,12 @@ export function AmpEditor({
     }
   }
   return (
-    <section className={styles.editSection} aria-labelledby="amplifier-title">
-      <h3 id="amplifier-title">Amplifier</h3>
+    <section className={styles.editSection} aria-labelledby={titleId}>
+      <h3 id={titleId}>Amplifier</h3>
       <div className={`${styles.inlineControl} ${styles.ampModel}`}>
-        <label htmlFor="amp-model">{ampModelLabel}</label>
+        <label htmlFor={modelId}>{ampModelLabel}</label>
         <SoundSelect
-          id="amp-model"
+          id={modelId}
           aria-label={ampModelLabel}
           data={models}
           value={String(amp.model)}
@@ -111,9 +114,9 @@ export function AmpEditor({
       </div>
       <div className={styles.ampDetail}>
         <div className={styles.inlineControl}>
-          <span id="gain-mode-label">Gain mode</span>
+          <span id={gainModeId}>Gain mode</span>
           <SegmentedControl
-            aria-labelledby="gain-mode-label"
+            aria-labelledby={gainModeId}
             data={gainModes}
             value={String(amp.gainMode)}
             disabled={disabled}

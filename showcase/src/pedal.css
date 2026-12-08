@@ -1,0 +1,107 @@
+.pedal-boot-lcd {
+  width: min(76vw, 326px);
+  padding: clamp(4px, 1vw, 9px);
+  border: 1px solid #2a2638;
+  border-radius: 5px;
+  background: #11101a;
+  box-shadow: 0 0 36px #40299a4f;
+}
+
+.pedal-boot-lcd canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 1px;
+  background: #5e43c2;
+}
+
+.pedal-rotation-controls {
+  display: flex;
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-muted);
+  font: 11px/1.15 var(--font-body);
+  pointer-events: none;
+}
+
+.pedal-rotation-controls .pedal-tilt-button {
+  display: grid;
+  min-width: 32px;
+  min-height: 32px;
+  place-items: center;
+  pointer-events: auto;
+  border: 1px solid #4d4a58;
+  border-radius: 50%;
+  color: var(--color-text);
+  background: #1d2028;
+  font: 16px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.pedal-rotation-controls .pedal-tilt-button:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.pedal-canvas[data-no-webgl] canvas {
+  display: none;
+}
+
+.pedal-demo .pedal-press {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.pedal-demo .pedal-keys button,
+.pedal-demo .encoder button {
+  min-height: 35px;
+  padding-inline: clamp(4px, 0.7vw, 10px);
+  border-radius: 4px;
+  border-color: #4a4b56;
+  border-bottom-color: #272831;
+  background: linear-gradient(165deg, #343741, #202229);
+  color: #edf0f7;
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 1px 1px #090a10a6;
+  font: 500 11px/1.15 var(--font-body);
+}
+
+.pedal-demo .pedal-keys button:hover,
+.pedal-demo .encoder button:hover {
+  border-color: var(--color-accent);
+}
+
+.pedal-demo .pedal-keys button:active,
+.pedal-demo .encoder button:active {
+  background: #242331;
+  box-shadow: inset 0 1px 3px #0b0a12;
+}
+
+.pedal-demo .pedal-shortcuts {
+  margin-top: 8px;
+}
+
+.pedal-demo .encoder button {
+  min-width: 30px;
+  font-size: 14px;
+}
+
+.cinematic-stage[data-lcd-intro] > * {
+  visibility: hidden;
+}
+.pedal-step {
+  margin-inline-end: 0.4em;
+  font-weight: 650;
+  color: var(--color-guide);
+}
+.pedal-demo :is(.pedal-keys, .encoder) button[data-highlight] {
+  border-color: var(--color-guide);
+  color: var(--color-guide);
+  box-shadow: 0 0 0 1px var(--color-guide);
+}

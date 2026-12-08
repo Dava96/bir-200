@@ -55,6 +55,7 @@ const eqTypes = [
 ];
 
 export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<NoiseSettings>) {
+  const titleId = useId();
   const { controlStyle } = useDisplayPreferences();
   const changeThreshold = useCallback(
     (threshold: number) => onChange({ ...value, threshold }),
@@ -65,8 +66,8 @@ export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<
     [onChange, value]
   );
   return (
-    <section className={styles.inspector} aria-labelledby="noise-title">
-      <h3 id="noise-title">Noise Suppressor</h3>
+    <section className={styles.inspector} aria-labelledby={titleId}>
+      <h3 id={titleId}>Noise Suppressor</h3>
       <div className={styles.fields}>
         <div>
           <ParameterInput
@@ -93,6 +94,7 @@ export function NoiseEditor({ value, options, disabled, onChange }: EditorProps<
 }
 
 export function LoopEditor({ value, options, disabled, onChange }: EditorProps<LoopSettings>) {
+  const titleId = useId();
   const { controlStyle } = useDisplayPreferences();
   const changeEnabled = useCallback(
     (event: ChangeEvent<HTMLInputElement>) =>
@@ -113,9 +115,9 @@ export function LoopEditor({ value, options, disabled, onChange }: EditorProps<L
     [onChange, value]
   );
   return (
-    <section className={styles.inspector} aria-labelledby="loop-title">
+    <section className={styles.inspector} aria-labelledby={titleId}>
       <div className={styles.inspectorHeading}>
-        <h3 id="loop-title">Send/Return</h3>
+        <h3 id={titleId}>Send/Return</h3>
         <Switch
           label="Effects loop"
           checked={value.enabled}
@@ -308,6 +310,7 @@ export function AmbienceEditor({
   disabled,
   onChange,
 }: EditorProps<AmbienceSettings>) {
+  const titleId = useId();
   const { controlStyle } = useDisplayPreferences();
   const min = options.ambienceMin / millisecondsPerSecond;
   const max = options.ambienceMax / millisecondsPerSecond;
@@ -331,8 +334,8 @@ export function AmbienceEditor({
     [onChange, options.ambienceStep, value]
   );
   return (
-    <section className={styles.inspector} aria-labelledby="ambience-title">
-      <h3 id="ambience-title">Ambience</h3>
+    <section className={styles.inspector} aria-labelledby={titleId}>
+      <h3 id={titleId}>Ambience</h3>
       <div className={`${styles.choices} ${styles.ambienceChoices}`}>
         <SignalChoice
           label="Mode"
