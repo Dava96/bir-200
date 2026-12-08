@@ -27,8 +27,8 @@ import {
 import type { SharedPatch } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import type { useWorkspaceSession } from '../../../app/useWorkspaceSession';
 import type { ListedPatch, PatchAction } from '../patchEdits';
+import { PatchFileActions } from './PatchFileActions';
 import { memoryLabel, patchName, slotLabel } from './patchLabels';
-import { PatchSetImport } from './PatchSetImport';
 import styles from './PatchList.module.css';
 
 const searchIcon = <MagnifyingGlassIcon className={styles.searchIcon} size={16} aria-hidden />;
@@ -95,7 +95,7 @@ export function PatchList({
   const [includeUserIRs, setIncludeUserIRs] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState('');
-  const exportTrigger = useRef<HTMLButtonElement>(null);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
   const savePatchFileButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -126,7 +126,7 @@ export function PatchList({
 
   const finishExport = useCallback(() => {
     setExportSelection(null);
-    requestAnimationFrame(() => exportTrigger.current?.focus());
+    requestAnimationFrame(() => actionsTrigger.current?.focus());
   }, []);
 
   const savePatchFile = useCallback(async () => {
@@ -439,7 +439,11 @@ export function PatchList({
   );
 
   return (
-    <aside className={styles.patchList} aria-label="Patches">
+    <aside
+      className={styles.patchList}
+      aria-label="Patches"
+      data-exporting={exporting || undefined}
+    >
       <div className={styles.patchListHeading} data-exporting={exporting || undefined}>
         <h2>{exporting ? 'Export patches' : 'Patches'}</h2>
         {exporting ? (
@@ -453,7 +457,7 @@ export function PatchList({
             Cancel
           </Button>
         ) : (
-          <Group gap={4} wrap="nowrap">
+          <Group className={styles.patchHeadingControls} gap={4} wrap="nowrap">
             <span className={styles.patchCount}>{patches.length}</span>
             <ActionIcon
               size="sm"
@@ -463,6 +467,7 @@ export function PatchList({
               title="Move selected patch up"
               disabled={!canReorder || !active}
               aria-disabled={active?.slot === 1 || undefined}
+              data-disabled={active?.slot === 1 || undefined}
               onClick={moveUp}
             >
               <ArrowUpIcon size={15} aria-hidden />
@@ -475,10 +480,21 @@ export function PatchList({
               title="Move selected patch down"
               disabled={!canReorder || !active}
               aria-disabled={active?.slot === patches.length || undefined}
+              data-disabled={active?.slot === patches.length || undefined}
               onClick={moveDown}
             >
               <ArrowDownIcon size={15} aria-hidden />
             </ActionIcon>
+            <PatchFileActions
+              patches={patches}
+              selected={selected}
+              actions={patchSetActions}
+              connected={connected}
+              disabled={disabled}
+              readOnly={readOnly}
+              trigger={actionsTrigger}
+              onExport={beginExport}
+            />
           </Group>
         )}
       </div>
@@ -544,28 +560,7 @@ export function PatchList({
             </Alert>
           ) : null}
         </div>
-      ) : (
-        <div className={styles.patchFileActions}>
-          <PatchSetImport
-            patches={patches}
-            selected={selected}
-            actions={patchSetActions}
-            connected={connected}
-            disabled={disabled}
-            readOnly={readOnly}
-          />
-          <Button
-            ref={exportTrigger}
-            size="compact-xs"
-            variant="default"
-            aria-label="Export patches"
-            disabled={disabled || patches.length === 0}
-            onClick={beginExport}
-          >
-            Export
-          </Button>
-        </div>
-      )}
+      ) : null}
       <Menu
         opened={menu !== null && !disabled}
         onClose={closeMenu}

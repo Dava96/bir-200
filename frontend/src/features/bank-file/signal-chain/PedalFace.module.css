@@ -1,0 +1,109 @@
+.pedal {
+  --pedal-aspect: 0.9;
+  --pedal-enclosure: #bdc9cc;
+  --pedal-trim: #7d949a;
+  --pedal-face: #3b4c53;
+  --pedal-knobs: 2;
+  display: grid;
+  grid-template-rows: 3fr 2fr;
+  gap: 2px;
+  width: min(100%, calc(var(--pedal-face-height, 45px) * var(--pedal-aspect)));
+  aspect-ratio: var(--pedal-aspect);
+  flex: none;
+  padding: var(--pedal-inset, 3px);
+  border: 1px solid var(--pedal-trim);
+  border-radius: 5px;
+  background: linear-gradient(145deg, #fff3, transparent 38%, #13192342), var(--pedal-enclosure);
+  box-shadow:
+    inset 0 0 0 1px #ffffff30,
+    0 2px 3px #0005;
+}
+
+.controls {
+  min-height: 0;
+  border-radius: 2px;
+  background:
+    radial-gradient(
+        circle at 50% 52%,
+        #edf1f3 0 1px,
+        #161b22 1.3px 2.8px,
+        #fff6 3px,
+        transparent 3.4px
+      )
+      0 0 / calc(100% / var(--pedal-knobs)) 100% repeat-x,
+    var(--pedal-face);
+}
+
+.tread {
+  min-height: 0;
+  border: 1px solid #252d36;
+  border-radius: 2px;
+  background:
+    radial-gradient(
+      circle at center,
+      #eef0f2 0 1px,
+      #7a8793 1.5px 2.4px,
+      #1f252c 2.8px 3px,
+      transparent 3.4px
+    ),
+    repeating-linear-gradient(0deg, #26303a 0 2px, #3c4954 2px 3px);
+}
+
+.pedal[data-pedal-face='eq'] {
+  --pedal-aspect: 1.14;
+  --pedal-enclosure: #a096bb;
+  --pedal-trim: #a298bd;
+  --pedal-face: #373248;
+}
+
+.pedal[data-pedal-face='eq'] .controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-items: center;
+  padding: var(--pedal-control-padding, 2px 4px);
+  background: var(--pedal-face);
+}
+
+.fader {
+  position: relative;
+  width: 1px;
+  background: #20212b;
+}
+
+.fader::after {
+  position: absolute;
+  inset: var(--fader-position, 35%) auto auto -2px;
+  width: 5px;
+  height: 2px;
+  transform: translateY(-50%);
+  border-radius: 1px;
+  background: #ded7ed;
+  content: '';
+}
+
+.fader:nth-child(2) {
+  --fader-position: 66%;
+}
+
+.fader:nth-child(4) {
+  --fader-position: 48%;
+}
+
+.pedal[data-pedal-face='ambience'] {
+  --pedal-enclosure: #78aaa7;
+  --pedal-trim: #80b0ad;
+  --pedal-face: #22494c;
+  --pedal-knobs: 3;
+}
+
+.pedal[data-pedal-face='ambience'] .tread {
+  background:
+    radial-gradient(
+      circle at center,
+      #dceeea 0 1px,
+      #7d9f9f 1.5px 2.4px,
+      #1c3034 2.8px 3px,
+      transparent 3.4px
+    ),
+    repeating-radial-gradient(ellipse at 50% 100%, #29494d 0 3px, #4f777b 4px 5px);
+}

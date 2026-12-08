@@ -137,7 +137,13 @@ export function DisplaySettings() {
 
   return (
     <>
-      <Button variant="default" onClick={open} leftSection={settingsIcon}>
+      <Button
+        variant="default"
+        aria-haspopup="dialog"
+        aria-expanded={opened}
+        onClick={open}
+        leftSection={settingsIcon}
+      >
         Settings
       </Button>
       <Modal

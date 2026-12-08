@@ -1,5 +1,19 @@
-import { type ChangeEvent, useCallback, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Group, Modal, NativeSelect, ScrollArea, Stack, Text } from '@mantine/core';
+import { type ChangeEvent, type RefObject, useCallback, useMemo, useRef, useState } from 'react';
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
+import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
+import {
+  ActionIcon,
+  Alert,
+  Button,
+  Group,
+  Menu,
+  Modal,
+  NativeSelect,
+  ScrollArea,
+  Stack,
+  Text,
+} from '@mantine/core';
 import type { PatchSetPreview } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 import type { useWorkspaceSession } from '../../../app/useWorkspaceSession';
 import type { ListedPatch } from '../patchEdits';
@@ -18,24 +32,30 @@ type Props = {
   connected: boolean;
   disabled: boolean;
   readOnly: boolean;
+  trigger: RefObject<HTMLButtonElement | null>;
+  onExport: () => void;
 };
 
 const modalTransition = { duration: 0 };
 const closeButtonProps = { 'aria-label': 'Close patch file dialog' };
+const importIcon = <DownloadSimpleIcon size={16} aria-hidden />;
+const exportIcon = <UploadSimpleIcon size={16} aria-hidden />;
+const menuClasses = { item: styles.patchActionsItem };
 
-export function PatchSetImport({
+export function PatchFileActions({
   patches,
   selected,
   actions,
   connected,
   disabled,
   readOnly,
+  trigger,
+  onExport,
 }: Props) {
   const [preview, setPreview] = useState<PatchSetPreview | null>(null);
   const [firstSlot, setFirstSlot] = useState(1);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
   const names = preview?.names ?? [];
   const destinations = patches.slice(firstSlot - 1, firstSlot - 1 + names.length);
@@ -54,7 +74,7 @@ export function PatchSetImport({
   const close = useCallback(() => setPreview(null), []);
   const restoreFocus = useCallback(() => {
     requestAnimationFrame(() => trigger.current?.focus());
-  }, []);
+  }, [trigger]);
 
   const openImport = useCallback(async () => {
     const result = await actions.openPatchSet();
@@ -91,16 +111,35 @@ export function PatchSetImport({
 
   return (
     <>
-      <Button
-        ref={trigger}
-        size="compact-xs"
-        variant="default"
-        aria-label="Import patches"
-        disabled={disabled || readOnly || patches.length === 0}
-        onClick={openImport}
+      <Menu
+        position="bottom-end"
+        withinPortal
+        transitionProps={modalTransition}
+        classNames={menuClasses}
       >
-        Import
-      </Button>
+        <Menu.Target>
+          <ActionIcon
+            ref={trigger}
+            className={styles.patchActionsTrigger}
+            size="sm"
+            color="gray"
+            variant="subtle"
+            aria-label="Patch actions"
+            title="Patch actions"
+            disabled={disabled || patches.length === 0}
+          >
+            <DotsThreeIcon size={19} weight="bold" aria-hidden />
+          </ActionIcon>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item leftSection={importIcon} disabled={readOnly} onClick={openImport}>
+            Import patches…
+          </Menu.Item>
+          <Menu.Item leftSection={exportIcon} onClick={onExport}>
+            Export patches…
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
       <Modal
         opened={preview !== null}
         onClose={close}

@@ -1,10 +1,11 @@
 .patchList {
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--editor-strong-line);
-  background: var(--editor-rail);
+  border-right: 1px solid var(--editor-line);
+  background: color-mix(in srgb, var(--editor-rail) 62%, transparent);
+  container-type: inline-size;
 }
 
 .patchListHeading {
@@ -19,11 +20,18 @@
   margin: 0 13px 14px;
 }
 
-.patchFileActions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  padding: 0 13px 10px;
+.patchList[data-exporting] {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+.patchActionsTrigger[aria-expanded='true'] {
+  background: var(--action-hover);
+  color: var(--editor-text);
+}
+
+.patchActionsItem {
+  padding-inline: 8px;
+  font-size: var(--mantine-font-size-sm);
 }
 
 .exportToolbar {
@@ -83,6 +91,7 @@
 .patchRows {
   grid-row: -2 / -1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .menuAnchor {
@@ -112,8 +121,8 @@
 }
 
 .memoryNumber {
-  font-family: var(--editor-mono);
   font-variant-numeric: tabular-nums;
+  font-weight: 550;
 }
 
 .dirtyMark {
@@ -140,8 +149,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.patchRow:hover {
-  background: var(--editor-hover);
+.patchRow:not(:disabled):hover {
+  background: var(--action-hover);
+  border-bottom-color: var(--control-edge);
 }
 
 .patchRow:focus-visible {
@@ -151,6 +161,16 @@
 .patchRow[aria-current='true'] {
   border-left-color: var(--editor-accent);
   background: var(--editor-selected);
+}
+
+.patchRow[aria-current='true']:not(:disabled):is(:hover, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--editor-selected) 55%, var(--action-hover));
+}
+
+.patchRow:not(:disabled):active,
+.patchRow[aria-current='true']:not(:disabled):active {
+  background: var(--action-pressed);
+  box-shadow: var(--action-inset);
 }
 
 .patchRow[draggable='true'] {
@@ -167,17 +187,30 @@
   opacity: 0.5;
 }
 
-@media (590px < width <= 800px) {
+.patchListHeading button:not(:disabled, [aria-disabled='true']):hover {
+  background: var(--action-hover);
+  border-color: var(--editor-accent);
+  color: var(--editor-text);
+  cursor: pointer;
+}
+
+.patchListHeading button:not(:disabled, [aria-disabled='true']):active {
+  background: var(--action-pressed);
+  box-shadow: var(--action-inset);
+}
+
+@container (width < 218px) {
   .patchListHeading {
-    padding-inline: 11px;
-  }
-
-  .patchListHeading[data-exporting] {
     gap: 4px;
+    padding-inline: 11px 7px;
   }
 
-  .patchListHeading[data-exporting] h2 {
+  .patchListHeading h2 {
     font-size: 16px;
+  }
+
+  .patchHeadingControls {
+    gap: 2px;
   }
 
   .patchCount {

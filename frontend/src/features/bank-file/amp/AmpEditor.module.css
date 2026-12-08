@@ -13,6 +13,7 @@
 
 .parameterGrid {
   display: grid;
+  max-width: 790px;
   gap: 16px clamp(16px, 3.4vw, 42px);
 }
 
@@ -35,6 +36,7 @@
 
 .ampDetail {
   display: grid;
+  max-width: 790px;
   gap: 15px;
   padding-top: 17px;
   border-top: 1px solid var(--editor-line);
@@ -59,7 +61,7 @@
   font-weight: 650;
 }
 
-.editSection input:disabled {
+.editSection :global(.mantine-Input-input):disabled {
   color: var(--editor-muted);
   opacity: 1;
   -webkit-text-fill-color: var(--editor-muted);

@@ -1,20 +1,47 @@
 import type { CabOption } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
 
+export type CabinetAppearance =
+  | 'natural'
+  | 'jazz'
+  | 'twin'
+  | 'diamond'
+  | 'tweed'
+  | 'marshall'
+  | 'bogner'
+  | 'reflex'
+  | 'wide'
+  | 'tweeter'
+  | 'ampeg'
+  | 'celestion-112'
+  | 'celestion-212'
+  | 'celestion-412'
+  | 'user-ir';
+
 // BOSS IR-200 Sound List, pp. 3–6: https://static.roland.com/assets/media/pdf/IR-200_SoundList_eng02_W.pdf
-const bossCabinets: Record<string, string> = {
-  '112 NATURAL': '1×12 Natural open-back cabinet',
-  '212 JC-120': '2×12 Roland JC-120 open-back cabinet',
-  '212 TWIN': '2×12 Fender Twin Reverb open-back cabinet with Jensen C-12K speakers',
-  '212 DIAMOND': '2×12 VOX AC30 open-back cabinet with Celestion G12M Greenbacks',
-  '410 TWEED': '4×10 Fender Bassman open-back cabinet with Jensen P10R speakers',
-  '412 CLASS ST': '4×12 Marshall 1960B closed-back cabinet with Celestion G12M Greenbacks',
-  '412 BRIT STK': '4×12 Marshall 1960B closed-back cabinet with Celestion G12T-75 speakers',
-  '412 BGR UB': '4×12 Bogner Ubercab closed-back cabinet with Celestion G12M Greenbacks',
-  'B118 BAS REF': '1×18 SWR Big Ben bass cabinet with rear reflex ports',
-  'B215 WIDE': '2×15 wide-range closed-back bass cabinet',
-  'B410 TWEETER': '4×10 SWR Goliath closed-back bass cabinet with a horn tweeter',
-  'B810 A 81': '8×10 Ampeg 810E closed-back bass cabinet',
-};
+const bossCabinets: Record<string, readonly [description: string, appearance: CabinetAppearance]> =
+  {
+    '112 NATURAL': ['1×12 Natural open-back cabinet', 'natural'],
+    '212 JC-120': ['2×12 Roland JC-120 open-back cabinet', 'jazz'],
+    '212 TWIN': ['2×12 Fender Twin Reverb open-back cabinet with Jensen C-12K speakers', 'twin'],
+    '212 DIAMOND': ['2×12 VOX AC30 open-back cabinet with Celestion G12M Greenbacks', 'diamond'],
+    '410 TWEED': ['4×10 Fender Bassman open-back cabinet with Jensen P10R speakers', 'tweed'],
+    '412 CLASS ST': [
+      '4×12 Marshall 1960B closed-back cabinet with Celestion G12M Greenbacks',
+      'marshall',
+    ],
+    '412 BRIT STK': [
+      '4×12 Marshall 1960B closed-back cabinet with Celestion G12T-75 speakers',
+      'marshall',
+    ],
+    '412 BGR UB': [
+      '4×12 Bogner Ubercab closed-back cabinet with Celestion G12M Greenbacks',
+      'bogner',
+    ],
+    'B118 BAS REF': ['1×18 SWR Big Ben bass cabinet with rear reflex ports', 'reflex'],
+    'B215 WIDE': ['2×15 wide-range closed-back bass cabinet', 'wide'],
+    'B410 TWEETER': ['4×10 SWR Goliath closed-back bass cabinet with a horn tweeter', 'tweeter'],
+    'B810 A 81': ['8×10 Ampeg 810E closed-back bass cabinet', 'ampeg'],
+  };
 
 const microphones: Record<string, string> = {
   DYN57: 'Shure SM57',
@@ -42,6 +69,29 @@ const celestionIRs: Record<string, string> = {
   '412 CEL-V30 MULTI+ROOM R': `${vintage30Room} · Right stereo channel`,
 };
 
+const capture = /^(.*) (\S+)-([SL])$/;
+
+export function cabinetAppearance(option?: CabOption): CabinetAppearance | undefined {
+  if (option?.group === 'User IRs') {
+    return 'user-ir';
+  }
+  if (option?.group !== 'Factory') {
+    return undefined;
+  }
+  const { label } = option;
+  if (Object.hasOwn(celestionIRs, label)) {
+    if (label.startsWith('112')) {
+      return 'celestion-112';
+    }
+    // BOSS identifies this capture as a 2×12 in the Sound List despite the 412 label.
+    return label.startsWith('212') || label === '412 CEL-V30 D57 FAT'
+      ? 'celestion-212'
+      : 'celestion-412';
+  }
+  const cabinet = capture.exec(label)?.[1];
+  return cabinet && Object.hasOwn(bossCabinets, cabinet) ? bossCabinets[cabinet][1] : undefined;
+}
+
 export function cabinetDescription({ group, label }: CabOption) {
   if (group !== 'Factory') {
     return undefined;
@@ -53,7 +103,7 @@ export function cabinetDescription({ group, label }: CabOption) {
     return celestionIRs[label];
   }
 
-  const match = /^(.*) (\S+)-([SL])$/.exec(label);
+  const match = capture.exec(label);
   if (!match) {
     return undefined;
   }
@@ -62,5 +112,5 @@ export function cabinetDescription({ group, label }: CabOption) {
     return undefined;
   }
   const micDistance = distance === 'S' ? 'Short mic distance' : 'Long mic distance';
-  return `${bossCabinets[cabinet]} · ${microphones[mic]} · ${micDistance}`;
+  return `${bossCabinets[cabinet][0]} · ${microphones[mic]} · ${micDistance}`;
 }

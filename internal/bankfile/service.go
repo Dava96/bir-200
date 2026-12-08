@@ -85,6 +85,20 @@ func (s *Service) OpenRecovery() (*Summary, error) {
 	return s.open(s.current.recoveryPath, true)
 }
 
+func (s *Service) RevealBackup() error {
+	s.mu.Lock()
+	if s.current == nil || s.current.path == "" || s.current.device != nil {
+		s.mu.Unlock()
+		return fmt.Errorf("no local backup is open")
+	}
+	path := s.current.path
+	s.mu.Unlock()
+	if err := application.Get().Env.OpenFileManager(path, true); err != nil {
+		return fmt.Errorf("open backup location: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) open(path string, readOnly bool) (*Summary, error) {
 	path, err := filepath.EvalSymlinks(path)
 	if err != nil {

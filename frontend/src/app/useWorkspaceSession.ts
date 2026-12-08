@@ -666,6 +666,11 @@ export function useWorkspaceSession() {
     setSaved(false);
   };
 
+  const revealBackup = useCallback(() => {
+    setError('');
+    void Service.RevealBackup().catch((cause: unknown) => setError(errorMessage(cause)));
+  }, []);
+
   const save = useCallback(async () => {
     const edits = Object.values(currentDrafts.current).filter((entry): entry is PatchEdit =>
       Boolean(entry)
@@ -752,8 +757,10 @@ export function useWorkspaceSession() {
 
   return {
     bank,
+    revealBackup,
     patchEditor: {
       connected: Boolean(bank?.connected),
+      readOnly: Boolean(bank?.readOnly),
       backupPath: bank?.connected ? `usb-${backupRevision}` : bank?.path,
       nameLimits: bank?.patchNames,
       options: bank && {

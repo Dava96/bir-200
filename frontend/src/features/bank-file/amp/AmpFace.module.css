@@ -1,0 +1,135 @@
+.chassis {
+  --amp-proportions: 1.48;
+  --amp-faceplate: #414b52;
+  --amp-case: #14191d;
+  --amp-trim: #9aa8af;
+  --amp-grille: #272f37;
+  --amp-grille-pattern:
+    repeating-linear-gradient(0deg, transparent 0 2px, #ffffff26 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 2px, #ffffff20 2px 3px);
+  --amp-knob: #e5e9eb;
+  --faceplate-height: clamp(6px, 1.6cqw, 9px);
+  display: grid;
+  grid-template-rows: var(--faceplate-height) minmax(0, 1fr);
+  width: 100%;
+  max-height: 82px;
+  aspect-ratio: var(--amp-proportions);
+  padding: 3px;
+  border: 1px solid var(--amp-trim);
+  border-radius: 5px;
+  background: var(--amp-case);
+  box-shadow:
+    inset 0 0 0 1px #ffffff16,
+    0 2px 3px #0005;
+}
+
+.faceplate {
+  min-height: 0;
+  border-bottom: 1px solid var(--amp-trim);
+  background:
+    radial-gradient(circle at center, var(--amp-knob) 0 1px, #14191d 1.35px 2px, transparent 2.3px)
+      1px center / 9px 100% repeat-x,
+    linear-gradient(#ffffff28, transparent) var(--amp-faceplate);
+}
+
+.grille {
+  min-height: 0;
+  background: var(--amp-grille-pattern) var(--amp-grille);
+  box-shadow: inset 0 0 8px #0006;
+}
+
+.chassis[data-amp-face='twin'] {
+  --amp-proportions: 1.34;
+  --amp-faceplate: #c8d0d5;
+  --amp-trim: #c6cfd5;
+  --amp-grille: #657079;
+  --amp-knob: #25282b;
+  --amp-grille-pattern:
+    repeating-linear-gradient(0deg, transparent 0 2px, #e9edf1a0 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 3px, #f5f6f495 3px 4px);
+}
+
+.chassis[data-amp-face='diamond'] {
+  --amp-proportions: 1.53;
+  --amp-trim: #baa271;
+  --amp-grille: #583a32;
+  --amp-grille-pattern:
+    repeating-linear-gradient(60deg, transparent 0 6px, #b894667f 6px 7px),
+    repeating-linear-gradient(-60deg, transparent 0 6px, #b894667f 6px 7px);
+  grid-template-rows: 28% minmax(0, 1fr);
+}
+
+.chassis[data-amp-face='diamond'] .faceplate {
+  background: linear-gradient(#323735, #1c2223);
+}
+
+.chassis[data-amp-face='tweed'] {
+  --amp-proportions: 1.17;
+  --amp-case: #876236;
+  --amp-trim: #d0af6e;
+  --amp-faceplate: #bba377;
+  --amp-knob: #30241a;
+  --amp-grille: #837254;
+  --amp-grille-pattern:
+    repeating-linear-gradient(135deg, transparent 0 2px, #edcb8760 2px 3px),
+    repeating-linear-gradient(45deg, transparent 0 3px, #32281966 3px 4px);
+}
+
+.chassis:is([data-amp-face='british'], [data-amp-face='metal'], [data-amp-face='concert']) {
+  --amp-proportions: 2.7;
+}
+
+.chassis:is([data-amp-face='british'], [data-amp-face='metal']) {
+  grid-template-rows: minmax(0, 1fr) var(--faceplate-height);
+}
+
+.chassis:is([data-amp-face='british'], [data-amp-face='metal']) .faceplate {
+  grid-row: 2;
+  border-top: 1px solid var(--amp-trim);
+  border-bottom: 0;
+}
+
+.chassis[data-amp-face='british'] {
+  --amp-faceplate: #c3a467;
+  --amp-trim: #b59d68;
+  --amp-knob: #3f3021;
+  --amp-grille: #2c2722;
+  --amp-grille-pattern: repeating-linear-gradient(0deg, transparent 0 2px, #d0b78721 2px 3px);
+}
+
+.chassis[data-amp-face='metal'] {
+  --amp-case: #191a1c;
+  --amp-faceplate: #252628;
+  --amp-grille: #1a1c1e;
+  --amp-grille-pattern: radial-gradient(circle at center, #a6a9b560 0 0.55px, transparent 0.9px) 0
+    0 / 3px 3px;
+}
+
+.chassis[data-amp-face='concert'] {
+  --amp-case: #202126;
+  --amp-grille: #292b30;
+  --amp-grille-pattern:
+    repeating-linear-gradient(0deg, transparent 0 2px, #d3dae440 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 1px, #0006 1px 2px);
+}
+
+.chassis[data-amp-face='digital'] {
+  --amp-proportions: 2.65;
+  --amp-case: #19232f;
+  --amp-trim: #7493ad;
+  --amp-faceplate: #385668;
+  --amp-knob: #9ac5d1;
+  --amp-grille: #223343;
+  --amp-grille-pattern: repeating-linear-gradient(
+    90deg,
+    transparent 0 5px,
+    #91b4ca36 5px 6px,
+    transparent 6px 7px
+  );
+}
+
+@media (max-height: 550px) {
+  .chassis {
+    max-height: 61px;
+  }
+}

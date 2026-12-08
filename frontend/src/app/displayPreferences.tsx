@@ -12,8 +12,8 @@ import { useLocalStorage } from '@mantine/hooks';
 import styles from './desktopShell.module.css';
 
 export const accentOptions = [
-  { value: 'copper', label: 'Copper' },
   { value: 'blue', label: 'Blue' },
+  { value: 'copper', label: 'Copper' },
   { value: 'teal', label: 'Teal' },
   { value: 'grape', label: 'Purple' },
   { value: 'green', label: 'Green' },
@@ -34,13 +34,17 @@ type DisplayPreferences = {
 
 const DisplayContext = createContext<DisplayPreferences | null>(null);
 const colorSchemeManager = localStorageColorSchemeManager({ key: 'bir-200-color-scheme' });
-const defaultAccent = 'copper';
+const defaultAccent = 'blue';
+const defaultControlStyle: ControlStyle = 'knobs';
 const hexColour = /^#[\da-f]{6}$/i;
 const contrastLuminanceThreshold = 0.179;
 const cssVariablesResolver: CSSVariablesResolver = () => ({
   variables: {},
   light: { '--mantine-color-dimmed': '#625d58' },
-  dark: { '--mantine-color-dimmed': '#b2b4bd' },
+  dark: {
+    '--mantine-color-dimmed': 'var(--mantine-color-dark-1)',
+    '--mantine-color-placeholder': 'var(--mantine-color-dark-2)',
+  },
 });
 
 export function DisplayProvider({ children }: { children: ReactNode }) {
@@ -56,7 +60,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
   });
   const [storedControlStyle, setControlStyle] = useLocalStorage<ControlStyle>({
     key: 'bir-200-control-style',
-    defaultValue: 'sliders',
+    defaultValue: defaultControlStyle,
     getInitialValueInEffect: false,
   });
   const requestedAccent = storedAccent === 'pink' ? 'custom' : storedAccent;
@@ -68,7 +72,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
       : storedAccent === 'pink'
         ? DEFAULT_THEME.colors.pink[7]
         : DEFAULT_THEME.colors.indigo[7];
-  const controlStyle = storedControlStyle === 'knobs' ? 'knobs' : 'sliders';
+  const controlStyle = storedControlStyle === 'sliders' ? 'sliders' : defaultControlStyle;
   const theme = useMemo(
     () =>
       createTheme({
@@ -78,9 +82,34 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
         luminanceThreshold: contrastLuminanceThreshold,
         defaultRadius: 'sm',
         focusClassName: styles.focusRing,
-        fontFamily: '"Segoe UI", system-ui, sans-serif',
+        fontFamily: '"Inter Variable", "Segoe UI", system-ui, sans-serif',
+        fontFamilyMonospace: '"IBM Plex Mono", "Cascadia Mono", Consolas, monospace',
         colors: {
           custom: generateColors(customAccent),
+          blue: [
+            '#e7f5ff',
+            '#d0ebff',
+            '#a5d8ff',
+            '#74c0fc',
+            '#57b4fa',
+            '#339af0',
+            '#2284db',
+            '#1768b7',
+            '#145a9f',
+            '#104779',
+          ],
+          dark: [
+            '#f4f7fb',
+            '#bac5d1',
+            '#9aa8b8',
+            '#77879a',
+            '#4b5b6e',
+            '#394656',
+            '#2c3744',
+            '#222a34',
+            '#1b222b',
+            '#131920',
+          ],
           copper: [
             '#fff2e9',
             '#ffe3d1',
@@ -121,7 +150,7 @@ export function DisplayProvider({ children }: { children: ReactNode }) {
       theme={theme}
       cssVariablesResolver={cssVariablesResolver}
       colorSchemeManager={colorSchemeManager}
-      defaultColorScheme="auto"
+      defaultColorScheme="dark"
     >
       <DisplayContext value={preferences}>{children}</DisplayContext>
     </MantineProvider>

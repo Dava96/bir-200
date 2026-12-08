@@ -1,4 +1,4 @@
-import { type ChangeEvent, type PointerEvent, useCallback, useMemo, useRef } from 'react';
+import { type ChangeEvent, type PointerEvent, useCallback, useId, useMemo, useRef } from 'react';
 import { Box, Slider } from '@mantine/core';
 import type { ControlStyle } from '../app/displayPreferences';
 import { BoundedNumberInput } from './BoundedNumberInput';
@@ -9,6 +9,7 @@ const knobSweepAngle = 270;
 
 type Props = {
   label: string;
+  description?: string;
   value: number;
   min?: number;
   max: number;
@@ -17,7 +18,15 @@ type Props = {
   controlStyle: ControlStyle;
 };
 
-function Knob({ label, value, min = 0, max, onChange, disabled }: Omit<Props, 'controlStyle'>) {
+function Knob({
+  label,
+  value,
+  min = 0,
+  max,
+  onChange,
+  disabled,
+  descriptionId,
+}: Omit<Props, 'controlStyle' | 'description'> & { descriptionId?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const drag = useRef<{ pointerId: number; origin: number; value: number } | null>(null);
 
@@ -86,6 +95,7 @@ function Knob({ label, value, min = 0, max, onChange, disabled }: Omit<Props, 'c
         ref={input}
         type="range"
         aria-label={`${label} knob`}
+        aria-describedby={descriptionId}
         min={min}
         max={max}
         value={value}
@@ -98,6 +108,7 @@ function Knob({ label, value, min = 0, max, onChange, disabled }: Omit<Props, 'c
 
 export function ParameterInput({
   label,
+  description,
   value,
   min = 0,
   max,
@@ -106,13 +117,24 @@ export function ParameterInput({
   controlStyle,
 }: Props) {
   const knob = controlStyle === 'knobs';
+  const id = useId();
+  const descriptionId = description ? id : undefined;
+  const thumbProps = useMemo(
+    () => (descriptionId ? { 'aria-describedby': descriptionId } : undefined),
+    [descriptionId]
+  );
   return (
-    <div className="parameter">
+    <div
+      className="parameter"
+      role={description ? 'group' : undefined}
+      aria-describedby={descriptionId}
+    >
       <div className="parameter-label">{label}</div>
       <div className="parameter-controls" data-knob={knob || undefined}>
         {knob ? (
           <Knob
             label={label}
+            descriptionId={descriptionId}
             value={value}
             min={min}
             max={max}
@@ -122,6 +144,7 @@ export function ParameterInput({
         ) : (
           <Slider
             thumbLabel={label}
+            thumbProps={thumbProps}
             value={value}
             min={min}
             max={max}
@@ -143,6 +166,11 @@ export function ParameterInput({
           onChange={onChange}
         />
       </div>
+      {description ? (
+        <p className="parameter-description" id={descriptionId}>
+          {description}
+        </p>
+      ) : null}
     </div>
   );
 }

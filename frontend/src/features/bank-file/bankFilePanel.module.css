@@ -15,28 +15,25 @@
 
 .patchHeading {
   display: flex;
+  width: 100%;
+  max-width: var(--editor-content-width);
   min-height: 64px;
   flex: none;
   align-items: center;
   gap: 16px;
-  margin: 0 24px;
-  padding: 12px 0;
+  margin-inline: auto;
+  padding: 12px var(--editor-gutter);
 }
 
 .memoryNumber {
-  font-family: var(--editor-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .unsavedStatus {
+  flex: none;
+  margin-inline-start: auto;
   color: color-mix(in srgb, var(--editor-accent) 40%, var(--editor-text));
   font-size: 13px;
-}
-
-.editorScroll {
-  min-height: 0;
-  flex: 1;
-  overflow-y: auto;
 }
 
 .splitWorkspace {
@@ -44,14 +41,43 @@
   min-height: 0;
 }
 
-.splitPane {
+.splitPane,
+.splitInspector {
   min-height: 0;
   scroll-padding-block: 8px;
+  scrollbar-gutter: stable;
 }
 
 .splitInspector {
   min-height: min(100px, 40%);
-  scroll-padding-block: 8px;
+}
+
+.splitInspector:focus-visible {
+  outline: 2px solid var(--editor-text);
+  outline-offset: -2px;
+}
+
+.splitHandle::before {
+  position: absolute;
+  inset: 50% var(--editor-gutter) auto;
+  max-width: calc(var(--editor-content-width) - 2 * var(--editor-gutter));
+  margin-inline: auto;
+  border-top: 1px solid var(--editor-line);
+  content: '';
+}
+
+.splitHandle .splitThumb {
+  width: 34px;
+  height: 10px;
+  border: 0;
+  background: var(--editor-rail);
+  color: var(--editor-muted);
+}
+
+.splitHandle:is(:hover, :active, :focus-visible) .splitThumb,
+.splitHandle .splitThumb[data-active] {
+  background: var(--editor-hover);
+  color: var(--editor-text);
 }
 
 .splitWorkspace .splitHandle:focus-visible {
@@ -61,7 +87,9 @@
 }
 
 .inspector {
-  padding: 16px 24px 24px;
+  max-width: var(--editor-content-width);
+  margin-inline: auto;
+  padding: 16px var(--editor-gutter) 24px;
 }
 
 .emptyEditor {
@@ -101,9 +129,15 @@
   letter-spacing: inherit;
 }
 
+.patchNameButton,
+.patchHeading h2 > span:not(.memoryNumber) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .patchNameButton {
   text-align: start;
-  overflow-wrap: anywhere;
   cursor: text;
 }
 
@@ -135,11 +169,6 @@
 @media (max-width: 800px) {
   .patchHeading {
     gap: 10px;
-    margin-inline: 16px;
-  }
-
-  .inspector {
-    padding-inline: 16px;
   }
 }
 
@@ -162,6 +191,10 @@
 
   .patchHeading h2 {
     flex-basis: 100%;
+  }
+
+  .unsavedStatus {
+    min-height: 1lh;
   }
 }
 
