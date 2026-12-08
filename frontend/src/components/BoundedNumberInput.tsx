@@ -105,7 +105,7 @@ export function BoundedNumberInput({
   return (
     <NumberInput
       {...inputProps}
-      {...(describedBy ? { 'aria-describedby': describedBy } : {})}
+      attributes={describedBy ? { input: { 'aria-describedby': describedBy } } : undefined}
       ref={input}
       data-commit-on-blur
       className={styles.root}
