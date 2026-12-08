@@ -252,7 +252,7 @@ async function checkRecoveryCopy(page, folder) {
   assert.deepEqual(readFileSync(recoveryPath), readFileSync(join(folder, 'baseline.alb')));
   await openRecovery.and(focused).waitFor();
   await page.keyboard.press('Enter');
-  await page.getByText('Recovery copy · read-only', { exact: true }).waitFor();
+  await page.getByText('Read-only recovery copy', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Open backup', exact: true }).and(focused).waitFor();
   assert(await saveButton(page).isDisabled());
   await settingsTab(page, 'Phones').click();

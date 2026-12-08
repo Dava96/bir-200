@@ -9,21 +9,57 @@
   --editor-accent: color-mix(in srgb, var(--mantine-primary-color-8) 45%, var(--editor-text));
   --editor-selected: var(--mantine-primary-color-light);
   --editor-hover: #f0eeeb;
-  --editor-mono: 'Cascadia Mono', ui-monospace, Consolas, monospace;
+  --editor-mono: var(--mantine-font-family-monospace);
+  --editor-content-width: 1080px;
+  --editor-gutter: clamp(16px, 2.15vw, 28px);
+  --control-edge: #8d929a;
+  --action-hover: color-mix(in srgb, var(--editor-hover) 86%, var(--editor-accent));
+  --action-pressed: color-mix(in srgb, var(--editor-hover) 71%, var(--editor-accent));
+  --action-inset: inset 0 2px 4px #11151d45;
+  --scroll-thumb: #a4a9b0;
+  --recovery-tint: #fff3d9;
+  --recovery-ink: #68410d;
   height: 100dvh;
   background: var(--editor-canvas);
   color: var(--editor-text);
 }
 
 [data-mantine-color-scheme='dark'] .shell {
-  --editor-canvas: #202124;
-  --editor-rail: #25262a;
-  --editor-toolbar: #292a2f;
-  --editor-line: #36373d;
-  --editor-strong-line: #44464d;
-  --editor-text: #eeeff1;
+  --editor-canvas: var(--mantine-color-body);
+  --editor-rail: #25303d;
+  --editor-toolbar: #2b3847;
+  --editor-line: #303d4c;
+  --editor-strong-line: #3b495a;
+  --editor-text: var(--mantine-color-text);
   --editor-accent: color-mix(in srgb, var(--mantine-primary-color-4) 45%, var(--editor-text));
-  --editor-hover: #303137;
+  --editor-hover: var(--mantine-color-default-hover);
+  --editor-grain: url('./metal-grain.png');
+  --control-edge: #7e90a4;
+  --scroll-thumb: #627489;
+  --recovery-tint: #383429;
+  --recovery-ink: #f3cb91;
+}
+
+[data-mantine-color-scheme='dark'] .workspaceToolbar {
+  background-image: var(--editor-grain), linear-gradient(180deg, #ffffff0b, transparent);
+  box-shadow: inset 0 1px #ffffff14;
+}
+
+[data-mantine-color-scheme='dark'] .navigationRail {
+  background: #28344255;
+}
+
+[data-mantine-color-scheme='dark'] .main {
+  background:
+    linear-gradient(120deg, #202a37be, #202a3790 50%, #17212ddb),
+    var(--editor-grain) #2b3847;
+}
+
+@media (forced-colors: none) {
+  .shell * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
 }
 
 .shell :is(h1, h2, h3, p) {
@@ -35,6 +71,48 @@
 .toolbarActions {
   display: flex;
   align-items: center;
+}
+
+.toolbarActions button:not(:disabled, [data-disabled], [data-loading], [aria-disabled='true']) {
+  cursor: pointer;
+}
+
+.toolbarActions
+  button:not(:disabled, [data-disabled], [data-loading], [aria-disabled='true']):is(
+    :hover,
+    [aria-expanded='true']
+  ) {
+  background: var(--action-hover);
+  border-color: var(--editor-accent);
+}
+
+.toolbarActions
+  button:not(:disabled, [data-disabled], [data-loading], [aria-disabled='true']):active {
+  background: var(--action-pressed);
+  border-color: var(--editor-accent);
+  box-shadow: var(--action-inset);
+}
+
+.toolbarActions
+  button[data-variant='filled']:not(
+    :disabled,
+    [data-disabled],
+    [data-loading],
+    [aria-disabled='true']
+  ):hover {
+  background: var(--button-bg);
+  box-shadow: inset 0 0 0 1px var(--editor-accent);
+}
+
+.toolbarActions
+  button[data-variant='filled']:not(
+    :disabled,
+    [data-disabled],
+    [data-loading],
+    [aria-disabled='true']
+  ):active {
+  background: var(--button-bg);
+  box-shadow: var(--action-inset);
 }
 
 .workspaceToolbar {
@@ -67,14 +145,37 @@
 }
 
 .openedFile {
+  display: block;
   min-width: 0;
-  padding-left: 17px;
+  padding: 4px 6px;
   overflow: hidden;
-  border-left: 1px solid var(--editor-strong-line);
+  border: 0;
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
   color: var(--editor-muted);
   font-size: 15px;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+button.openedFile {
+  cursor: pointer;
+}
+
+button.openedFile:is(:hover, [aria-expanded='true']) {
+  background: var(--action-hover);
+  color: var(--editor-text);
+}
+
+button.openedFile:active {
+  background: var(--action-pressed);
+  box-shadow: var(--action-inset);
+}
+
+button.openedFile:focus-visible {
+  outline: 2px solid var(--editor-text);
+  outline-offset: 2px;
 }
 
 .editorStatus {
@@ -84,9 +185,11 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px 10px;
-  padding: 4px 12px;
-  background: var(--editor-toolbar);
-  border-bottom: 1px solid var(--editor-line);
+  flex: none;
+  min-height: 28px;
+  padding: 3px 14px;
+  background: var(--editor-rail);
+  border-top: 1px solid var(--editor-line);
   color: var(--editor-muted);
   font-size: 13px;
 }
@@ -94,6 +197,34 @@
 .workspaceError {
   flex: none;
   margin: 10px 20px 0;
+}
+
+.recoveryBanner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  padding: 7px var(--editor-gutter);
+  border-bottom: 1px solid color-mix(in srgb, var(--recovery-ink) 28%, var(--recovery-tint));
+  background: var(--recovery-tint);
+  color: var(--recovery-ink);
+  font-size: 13px;
+}
+
+.recoveryBanner span {
+  color: var(--editor-text);
+}
+
+.shell[data-recovery] .workspace :global(.mantine-Input-input):disabled {
+  background: color-mix(in srgb, var(--editor-rail) 70%, transparent);
+  border-color: var(--editor-line);
+  color: var(--editor-text);
+  -webkit-text-fill-color: var(--editor-text);
+}
+
+.shell[data-recovery] .workspace :global(.mantine-Switch-label) {
+  color: var(--editor-text);
 }
 
 .recoveryLocation {
@@ -157,7 +288,7 @@
   }
 
   .openedFile {
-    padding-left: 8px;
+    padding-inline: 4px;
   }
 
   .sourceButton :global(.mantine-Button-section) {
@@ -166,6 +297,12 @@
 }
 
 @media (max-width: 640px) {
+  .toolbarActions button {
+    padding-inline: 8px;
+  }
+}
+
+@media (641px <= width <= 720px) {
   .toolbarActions button {
     padding-inline: 8px;
   }
@@ -218,12 +355,56 @@
 }
 
 .navigationRail .navigationButton {
+  position: relative;
+  border-color: transparent;
   color: var(--editor-muted);
+  cursor: pointer;
+}
+
+.pedalIcon {
+  position: relative;
+  width: 16px;
+  height: 21px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  background:
+    radial-gradient(circle at 28% 53%, currentColor 1px, transparent 1.5px),
+    radial-gradient(circle at 72% 53%, currentColor 1px, transparent 1.5px),
+    radial-gradient(circle at 50% 79%, currentColor 1.5px, transparent 2px);
+}
+
+.pedalIcon::before {
+  position: absolute;
+  inset: 2px 2px auto;
+  height: 4px;
+  border: 1px solid currentColor;
+  border-radius: 1px;
+  content: '';
 }
 
 .navigationRail .navigationButton[aria-current='page'] {
+  border-color: var(--editor-accent);
   color: var(--editor-text);
-  box-shadow: inset 0 0 0 1px var(--editor-strong-line);
+}
+
+.navigationRail .navigationButton[aria-current='page']::before {
+  position: absolute;
+  inset: 8px auto 8px 1px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--editor-accent);
+  content: '';
+}
+
+.navigationRail .navigationButton:hover {
+  border-color: var(--editor-accent);
+  background: var(--action-hover);
+  color: var(--editor-text);
+}
+
+.navigationRail .navigationButton:active {
+  background: var(--action-pressed);
+  box-shadow: var(--action-inset);
 }
 
 .navigationRail .navigationButton:focus-visible {
@@ -231,9 +412,15 @@
   outline-offset: 2px;
 }
 
-.editorStatus:not(:has(output:not(:empty), button)) {
+.editorStatus:not([data-loaded], :has(output:not(:empty), button)) {
+  min-height: 0;
   padding: 0;
   border: 0;
+}
+
+.editorStatus[data-loaded]:not(:has(output:not(:empty), button)) {
+  border-color: transparent;
+  background: transparent;
 }
 
 .editorStatus output:empty {
@@ -265,4 +452,35 @@
 
 :global(.mantine-Switch-input):focus-visible + :global(.mantine-Switch-track) {
   outline-color: var(--mantine-color-text);
+}
+
+.deviceLoadProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4ch;
+  width: clamp(125px, 30vw, 240px);
+  max-width: 100%;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.deviceProgressPending {
+  transform: translateX(150%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deviceProgressPending {
+    animation: deviceProgressSlide 1.4s linear infinite;
+  }
+}
+
+@keyframes deviceProgressSlide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(400%);
+  }
 }

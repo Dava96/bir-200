@@ -1,15 +1,19 @@
 package bankfile
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+const backupRevealTimeout = 10 * time.Second
 
 type Service struct {
 	chooseFile            func() (string, error)
@@ -83,6 +87,25 @@ func (s *Service) OpenRecovery() (*Summary, error) {
 		return nil, fmt.Errorf("no recovery copy in this session")
 	}
 	return s.open(s.current.recoveryPath, true)
+}
+
+func (s *Service) RevealBackup() error {
+	s.mu.Lock()
+	if s.current == nil || s.current.path == "" || s.current.device != nil {
+		s.mu.Unlock()
+		return fmt.Errorf("no local backup is open")
+	}
+	path := s.current.path
+	s.mu.Unlock()
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("access backup: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), backupRevealTimeout)
+	defer cancel()
+	if err := revealBackupFile(ctx, path); err != nil {
+		return fmt.Errorf("open backup location: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) open(path string, readOnly bool) (*Summary, error) {

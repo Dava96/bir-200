@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { type UIEvent, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
 import { Alert, Button, Loader, Splitter, type SplitterProps } from '@mantine/core';
 import { useElementSize, useLocalStorage } from '@mantine/hooks';
@@ -17,11 +17,14 @@ import styles from './bankFilePanel.module.css';
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const initialBlock: SignalBlock = { section: 'amp' };
 const defaultChainHeight = 258;
+const defaultShortChainHeight = 196;
+const defaultChainFraction = 0.56;
 const minChainHeight = 112;
 const minInspectorHeight = 100;
 const dividerSize = 6;
 const resizeStep = '8px';
 const resizeShiftStep = '32px';
+const splitterClasses = { thumb: styles.splitThumb };
 
 type Editor = ReturnType<typeof useWorkspaceSession>['patchEditor'];
 type Props = {
@@ -151,6 +154,36 @@ function PatchWorkspace({ editor, openFile }: Props) {
     nameLimits,
   } = editor;
   const [block, setBlock] = useState(initialBlock);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const inspectorScroll = useRef(0);
+  const hasView = view !== null;
+  const selectedMemory = selected?.memory;
+  useLayoutEffect(() => {
+    if (hasView && inspectorRef.current) {
+      inspectorRef.current.scrollTop = inspectorScroll.current;
+    }
+  }, [hasView, selectedMemory]);
+
+  const rememberInspectorScroll = useCallback(
+    (event: UIEvent<HTMLDivElement>) => {
+      if (hasView) {
+        inspectorScroll.current = event.currentTarget.scrollTop;
+      }
+    },
+    [hasView]
+  );
+
+  const selectBlock = useCallback(
+    (next: SignalBlock) => {
+      const current = view ? activeBlock(block, view) : block;
+      if (next.section !== current.section || next.channel !== current.channel) {
+        inspectorScroll.current = 0;
+        inspectorRef.current?.scrollTo(0, 0);
+      }
+      setBlock(next);
+    },
+    [block, view]
+  );
   const [storedChainHeight, setStoredChainHeight] = useLocalStorage<number | null>({
     key: 'bir-200-signal-chain-height',
     defaultValue: null,
@@ -163,7 +196,10 @@ function PatchWorkspace({ editor, openFile }: Props) {
     storedChainHeight >= minChainHeight
       ? storedChainHeight
       : splitHeight > 0
-        ? Math.min(defaultChainHeight, Math.max(minChainHeight, Math.floor(splitHeight / 2)))
+        ? Math.min(
+            defaultChainHeight,
+            Math.max(defaultShortChainHeight, Math.floor(splitHeight * defaultChainFraction))
+          )
         : defaultChainHeight;
   const maxChainHeight = Math.max(minChainHeight, splitHeight - minInspectorHeight - dividerSize);
   const chainHeight = splitHeight > 0 ? Math.min(preferredHeight, maxChainHeight) : preferredHeight;
@@ -222,68 +258,72 @@ function PatchWorkspace({ editor, openFile }: Props) {
         </h2>
         <output className={styles.unsavedStatus}>{dirty ? 'Unsaved changes' : ''}</output>
       </div>
-      <div className={styles.editorScroll} hidden={Boolean(view)}>
-        {patchError ? (
-          <div className={styles.inspector}>
-            <Alert color="red" role="alert">
-              {patchError}
-              <Button variant="subtle" size="xs" disabled={pending} onClick={retryPatch}>
-                Retry patch
-              </Button>
-            </Alert>
-          </div>
-        ) : null}
-        {loadingPatch ? (
-          <output className={styles.inspector}>
-            <Loader size="sm" aria-label="Loading patch" />
-          </output>
-        ) : null}
-      </div>
-      {view ? (
-        <Splitter
-          ref={splitterRef}
-          className={styles.splitWorkspace}
-          orientation="vertical"
-          lineSize={dividerSize}
-          handleColor="var(--editor-strong-line)"
-          sizes={paneSizes}
-          onSizeChange={updatePaneSizes}
-          step={resizeStep}
-          shiftStep={resizeShiftStep}
-          resetOnDoubleClick={false}
-          getHandleProps={getSplitterHandleProps}
+      <Splitter
+        ref={splitterRef}
+        className={styles.splitWorkspace}
+        classNames={splitterClasses}
+        orientation="vertical"
+        lineSize={dividerSize}
+        handleColor="transparent"
+        sizes={paneSizes}
+        onSizeChange={updatePaneSizes}
+        step={resizeStep}
+        shiftStep={resizeShiftStep}
+        resetOnDoubleClick={false}
+        getHandleProps={getSplitterHandleProps}
+      >
+        <Splitter.Pane
+          defaultSize={`${defaultChainHeight}px`}
+          min={`${minChainHeight}px`}
+          className={styles.splitPane}
+          id="patch-signal-chain"
         >
-          <Splitter.Pane
-            defaultSize={`${defaultChainHeight}px`}
-            min={`${minChainHeight}px`}
-            className={styles.splitPane}
-            id="patch-signal-chain"
-          >
+          {view ? (
             <SignalChain
               view={view}
               options={options}
               active={active}
               draft={editor.draft}
-              onSelect={setBlock}
+              onSelect={selectBlock}
             />
-          </Splitter.Pane>
-          <Splitter.Pane
-            defaultSize={100}
-            min={`${minInspectorHeight}px`}
-            className={`${styles.splitInspector} ${styles.inspector}`}
-            id="patch-inspector"
-          >
-            <PatchInspector
-              key={selected.memory}
-              options={options}
-              disabled={editor.disabled}
-              edit={edit}
-              view={view}
-              active={active}
-            />
-          </Splitter.Pane>
-        </Splitter>
-      ) : null}
+          ) : null}
+        </Splitter.Pane>
+        <Splitter.Pane
+          ref={inspectorRef}
+          defaultSize={100}
+          min={`${minInspectorHeight}px`}
+          className={styles.splitInspector}
+          id="patch-inspector"
+          tabIndex={editor.readOnly ? 0 : undefined}
+          role={editor.readOnly ? 'region' : undefined}
+          aria-label={editor.readOnly ? 'Read-only patch settings' : undefined}
+          onScroll={rememberInspectorScroll}
+        >
+          <div className={styles.inspector}>
+            {view ? (
+              <PatchInspector
+                key={selected.memory}
+                options={options}
+                disabled={editor.disabled}
+                edit={edit}
+                view={view}
+                active={active}
+              />
+            ) : loadingPatch ? (
+              <output>
+                <Loader size="sm" aria-label="Loading patch" />
+              </output>
+            ) : patchError ? (
+              <Alert color="red" role="alert">
+                {patchError}
+                <Button variant="subtle" size="xs" disabled={pending} onClick={retryPatch}>
+                  Retry patch
+                </Button>
+              </Alert>
+            ) : null}
+          </div>
+        </Splitter.Pane>
+      </Splitter>
     </>
   );
 }

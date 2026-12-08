@@ -98,7 +98,7 @@ async function launch(binary, directory, fixture) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.getByRole('button', { name: 'Open .alb backup', exact: true }).click();
-    await page.locator('#patch-inspector').waitFor();
+    await page.locator('#patch-signal-chain button[data-section]').first().waitFor();
     await page.evaluate(installDriver);
     return {
       page,
@@ -130,29 +130,32 @@ async function launch(binary, directory, fixture) {
 
 async function verifyNumericDraft(page, memory, domain) {
   await page.locator(`button[data-memory="${memory}"]`).click();
-  const chain = page.locator('#patch-signal-chain');
-  await chain.getByRole('button', { name: new RegExp(`^${domain.section}`) }).click();
+  await page.locator(`#patch-signal-chain button[data-section="${domain.section}"]`).click();
 
   const label = domain.numericDraft;
   const field = page.getByRole('textbox', { name: `${label} value`, exact: true });
-  const slider = page.getByRole('slider', { name: label, exact: true });
+  const control = page
+    .getByRole('slider', { name: `${label} knob`, exact: true })
+    .or(page.getByRole('slider', { name: label, exact: true }));
   const original = await field.inputValue();
-  const maximum = Number(await slider.getAttribute('aria-valuemax'));
+  const maximum = Number(
+    (await control.getAttribute('max')) ?? (await control.getAttribute('aria-valuemax'))
+  );
   const atMaximum = Number(original) === maximum;
   await field.fill(String(maximum + 1));
   await field.press('Enter');
   assert.equal(await field.getAttribute('aria-invalid'), 'true', `${label} rejected input`);
 
-  await slider.press(atMaximum ? 'ArrowLeft' : 'ArrowRight');
+  await control.press(atMaximum ? 'ArrowLeft' : 'ArrowRight');
   assert.equal(
     await field.inputValue(),
     String(Number(original) + (atMaximum ? -1 : 1)),
-    `${label} follows the slider`
+    `${label} follows the parameter control`
   );
   assert.notEqual(await field.getAttribute('aria-invalid'), 'true');
 
-  await slider.press(atMaximum ? 'ArrowRight' : 'ArrowLeft');
-  assert.equal(await field.inputValue(), original, `${label} must show the restored slider value`);
+  await control.press(atMaximum ? 'ArrowRight' : 'ArrowLeft');
+  assert.equal(await field.inputValue(), original, `${label} must show the restored value`);
   assert.notEqual(await field.getAttribute('aria-invalid'), 'true', `${label} stayed valid`);
   assert(await page.getByRole('button', { name: 'Save to File', exact: true }).isDisabled());
 }

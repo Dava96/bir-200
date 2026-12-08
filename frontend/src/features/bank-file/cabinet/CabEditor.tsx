@@ -137,6 +137,7 @@ export function CabEditor({
         />
         <ParameterInput
           label="Cabinet adjust"
+          description="Offsets Cabinet B’s timing relative to Cabinet A. This can change how the two signals blend in mono."
           value={cab.adjust}
           max={adjustMax}
           controlStyle={controlStyle}

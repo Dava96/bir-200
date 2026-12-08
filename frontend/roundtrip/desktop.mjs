@@ -118,21 +118,25 @@ export function installDriver() {
     button.click();
     await settle();
     await waitFor(
-      () => button.getAttribute('aria-current') === 'true' && inspector(),
+      () =>
+        button.getAttribute('aria-current') === 'true' &&
+        document.querySelector('#patch-signal-chain button[data-section]'),
       `memory ${memory}`
     );
   }
 
-  async function section(prefix) {
-    const button = need(
-      query('#patch-signal-chain button').find((element) =>
-        element.getAttribute('aria-label')?.startsWith(prefix)
-      ),
-      prefix
+  async function section(key, channel) {
+    const button = await waitFor(
+      () =>
+        query('#patch-signal-chain button[data-section]').find(
+          (element) =>
+            element.dataset.section === key && (!channel || element.dataset.channel === channel)
+        ),
+      channel ? `${key} channel ${channel}` : key
     );
     button.click();
     await settle();
-    check(button.getAttribute('aria-pressed'), 'true', prefix);
+    check(button.getAttribute('aria-pressed'), 'true', key);
   }
 
   let cabinetLabels;
@@ -220,7 +224,7 @@ export function installDriver() {
     await switchValue(domain.link, false, false);
     for (const [index, fields] of domain.channels.entries()) {
       const side = index === 0 ? 'a' : 'b';
-      await section(`${domain.channelSection} ${side.toUpperCase()},`);
+      await section(domain.section, side);
       await apply(fields, values, verify, domain.cabinetChoices);
       if (domain.modes) {
         await readModes(side, domain.modes, values, verify);

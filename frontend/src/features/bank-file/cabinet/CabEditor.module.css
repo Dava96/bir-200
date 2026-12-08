@@ -13,6 +13,7 @@
 
 .parameterGrid {
   display: grid;
+  max-width: 790px;
   gap: 16px clamp(16px, 3.4vw, 42px);
 }
 
@@ -40,7 +41,7 @@
   font-weight: 650;
 }
 
-.editSection input:disabled {
+.editSection :global(.mantine-Input-input):disabled {
   color: var(--editor-muted);
   opacity: 1;
   -webkit-text-fill-color: var(--editor-muted);

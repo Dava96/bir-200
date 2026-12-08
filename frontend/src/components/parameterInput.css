@@ -3,6 +3,12 @@
   font-weight: 650;
 }
 
+.parameter > .parameter-description {
+  margin-top: 6px;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
 .parameter-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 66px;
@@ -29,43 +35,70 @@
 
 .parameter-knob {
   --knob-size: 54px;
+  --knob-track: #697789;
+  --knob-fill: var(--mantine-primary-color-7);
   position: relative;
   width: var(--knob-size);
   height: var(--knob-size);
   border-radius: 50%;
   background: conic-gradient(
     from 225deg,
-    var(--mantine-primary-color-filled) 0deg var(--knob-angle),
-    var(--mantine-color-default-border) var(--knob-angle) 270deg,
+    var(--knob-fill) 0deg var(--knob-angle),
+    var(--knob-track) var(--knob-angle) 270deg,
     transparent 270deg
   );
   cursor: ns-resize;
   touch-action: none;
 }
 
+[data-mantine-color-scheme='dark'] .parameter-knob {
+  --knob-track: #748499;
+  --knob-fill: var(--mantine-primary-color-4);
+}
+
 .parameter-knob::before {
   position: absolute;
-  inset: 5px;
-  border: 1px solid var(--mantine-color-default-border);
+  inset: 3px;
+  border: 2px solid transparent;
   border-radius: 50%;
-  background: var(--mantine-color-default);
+  background:
+    repeating-radial-gradient(circle, #ffffff18 0 0.55px, #080d1514 0.8px 1.5px) padding-box,
+    conic-gradient(
+        from 12deg,
+        #6f7983,
+        #eef3f7 53deg,
+        #a2adb9 86deg,
+        #545e69 140deg,
+        #73808e 187deg,
+        #f2f6fa 233deg,
+        #aab6c2 264deg,
+        #505b67 315deg,
+        #6f7983
+      )
+      padding-box,
+    linear-gradient(135deg, #ecf1f4, #8392a1 32%, #222a33 55%, #e1e8ee 81%, #47525e) border-box;
+  box-shadow:
+    inset 0 0 0 1px #26313c70,
+    0 0 0 1px var(--mantine-color-body);
   content: '';
 }
 
 .parameter-knob-pointer {
   position: absolute;
-  inset: 9px;
+  inset: 10px;
   transform: rotate(calc(var(--knob-angle) - 135deg));
 }
 
 .parameter-knob-pointer::before {
   position: absolute;
   top: 0;
-  left: calc(50% - 1.5px);
-  width: 3px;
-  height: 11px;
-  border-radius: 2px;
-  background: var(--mantine-color-text);
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border: 1px solid #27313c;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 1px 1px #28364444;
   content: '';
 }
 
@@ -87,4 +120,16 @@
 .parameter-knob[data-disabled] {
   cursor: default;
   opacity: 0.55;
+}
+
+@media (forced-colors: active) {
+  .parameter-knob::before {
+    border-color: ButtonText;
+  }
+
+  .parameter-knob-pointer::before {
+    border-color: ButtonFace;
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
 }

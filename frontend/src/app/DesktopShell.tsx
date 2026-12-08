@@ -1,15 +1,18 @@
 import { Activity, type MouseEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { BookOpenTextIcon } from '@phosphor-icons/react/dist/csr/BookOpenText';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { FolderOpenIcon } from '@phosphor-icons/react/dist/csr/FolderOpen';
-import { ListBulletsIcon } from '@phosphor-icons/react/dist/csr/ListBullets';
-import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
+import { ListNumbersIcon } from '@phosphor-icons/react/dist/csr/ListNumbers';
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
+import { Browser } from '@wailsio/runtime';
 import {
   ActionIcon,
   Alert,
   AppShell,
   Button,
+  Menu,
   Modal,
   Popover,
   Tooltip,
@@ -32,6 +35,7 @@ const confirmationCloseButton = { 'aria-label': 'Close discard confirmation' };
 const previewWarningCloseButton = { 'aria-label': 'Dismiss live preview warning' };
 const openIcon = <FolderOpenIcon size={17} aria-hidden />;
 const saveIcon = <FloppyDiskIcon size={17} aria-hidden />;
+const lockIcon = <LockSimpleIcon size={17} weight="bold" aria-hidden />;
 const recoveryIcon = <ClockCounterClockwiseIcon size={15} aria-hidden />;
 const operationLabel = {
   file: 'Opening backup',
@@ -46,21 +50,33 @@ const operationLabel = {
   'patch-file': 'Working with a patch file…',
 };
 const destinations = [
-  { id: 'patches', label: 'Patches', Icon: ListBulletsIcon },
-  { id: 'device', label: 'Device Settings', Icon: SlidersHorizontalIcon },
+  {
+    id: 'patches',
+    label: 'Patches',
+    icon: <ListNumbersIcon size={21} weight="bold" aria-hidden />,
+  },
+  {
+    id: 'device',
+    label: 'Device Settings',
+    icon: <span className={styles.pedalIcon} aria-hidden />,
+  },
 ] as const;
 const railTooltipEvents = { hover: true, focus: true, touch: false };
-
+const supportLabel = 'IR-200 manual and sound list';
+const supportURL = 'https://www.boss.info/global/support/by_product/ir-200/';
 export function DesktopShell() {
   const [screen, setScreen] = useState<(typeof destinations)[number]['id']>('patches');
+  const [supportLinkFailed, setSupportLinkFailed] = useState(false);
   const openBackupButton = useRef<HTMLButtonElement>(null);
   const saveBackupButton = useRef<HTMLButtonElement>(null);
   const deviceButton = useRef<HTMLButtonElement>(null);
   const recoveryButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const [recoveryOpened, { toggle: toggleRecovery, close: closeRecovery }] = useDisclosure(false);
+  const [fileMenuOpened, setFileMenuOpened] = useState(false);
   const {
     bank,
+    revealBackup,
     backupRevision,
     patchEditor,
     deviceDraft,
@@ -113,13 +129,11 @@ export function DesktopShell() {
             ? operationLabel[operation]
             : exportPath
               ? `Exported ${exportPath.split(/[\\/]/).at(-1)}`
-              : bank?.readOnly
-                ? 'Recovery copy · read-only'
-                : saved
-                  ? connected
-                    ? 'Written to IR-200'
-                    : 'File saved'
-                  : '';
+              : saved
+                ? connected
+                  ? 'Written to IR-200'
+                  : 'File saved'
+                : '';
   const confirmationAction = {
     file: 'Opening another backup',
     recovery: 'Opening the recovery copy',
@@ -202,8 +216,20 @@ export function DesktopShell() {
     }
   }, []);
 
+  const showFileContextMenu = useCallback((event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    setFileMenuOpened(true);
+  }, []);
+
+  const openSupport = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    setSupportLinkFailed(false);
+    void Browser.OpenURL(supportURL).catch(() => setSupportLinkFailed(true));
+  }, []);
+
   return (
-    <AppShell className={styles.shell} header={header}>
+    <AppShell className={styles.shell} header={header} data-recovery={bank?.readOnly || undefined}>
       <AppShell.Header className={styles.workspaceToolbar}>
         <div className={styles.workspaceBrand}>
           <span className={styles.brandMark} aria-hidden>
@@ -211,10 +237,33 @@ export function DesktopShell() {
           </span>
           <h1>BIR-200</h1>
         </div>
-        {bank ? (
-          <span className={styles.openedFile} title={bank.path || bank.name}>
-            {bank.name}
-          </span>
+        {bank?.path && !connected ? (
+          <Menu
+            position="bottom-start"
+            opened={fileMenuOpened}
+            onChange={setFileMenuOpened}
+            returnFocus
+            transitionProps={confirmationTransition}
+          >
+            <Menu.Target>
+              <button
+                type="button"
+                className={styles.openedFile}
+                title={bank.path}
+                aria-label={`Backup file: ${bank.name}`}
+                onContextMenu={showFileContextMenu}
+              >
+                <span>{bank.name}</span>
+              </button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item onClick={revealBackup} leftSection={openIcon}>
+                Reveal backup file
+              </Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        ) : bank ? (
+          <span className={styles.openedFile}>{bank.name}</span>
         ) : null}
         <div className={styles.toolbarActions}>
           <Button
@@ -241,14 +290,21 @@ export function DesktopShell() {
           <Button
             ref={saveBackupButton}
             className={styles.sourceButton}
+            variant="filled"
             loading={operation === 'save'}
             disabled={disabled || !bank}
             aria-disabled={!dirty || undefined}
             data-disabled={!dirty || undefined}
             tabIndex={dirty ? undefined : -1}
             onClick={handleSave}
-            title={bank && !bank.readOnly && !connected ? `Save edits to ${bank.path}` : undefined}
-            leftSection={saveIcon}
+            title={
+              bank?.readOnly
+                ? 'Recovery copies are read-only'
+                : bank && !connected
+                  ? `Save edits to ${bank.path}`
+                  : undefined
+            }
+            leftSection={bank?.readOnly ? lockIcon : saveIcon}
           >
             {connected ? 'Write to IR-200' : 'Save to File'}
           </Button>
@@ -257,18 +313,93 @@ export function DesktopShell() {
       </AppShell.Header>
       <AppShell.Main className={styles.main}>
         <VisuallyHidden component="output">
-          {bank && !bank.readOnly
-            ? connected
-              ? 'Connected to IR-200 via USB'
-              : `Opened ${bank.name}`
-            : ''}
+          {bank?.readOnly
+            ? `Opened read-only recovery copy ${bank.name}. Editing and saving are disabled.`
+            : bank
+              ? connected
+                ? 'Connected to IR-200 via USB'
+                : `Opened ${bank.name}`
+              : ''}
         </VisuallyHidden>
         {error ? (
           <Alert className={styles.workspaceError} color="red" role="alert">
             {error}
           </Alert>
         ) : null}
-        <div className={styles.editorStatus}>
+        {supportLinkFailed ? (
+          <Alert className={styles.workspaceError} color="red" role="alert">
+            Could not open the BOSS support page. Try the manual link again.
+          </Alert>
+        ) : null}
+        {bank?.readOnly ? (
+          <div className={styles.recoveryBanner}>
+            {lockIcon}
+            <strong>Read-only recovery copy</strong>
+            <span>Editing and saving are disabled.</span>
+          </div>
+        ) : null}
+        <div className={styles.workspace}>
+          <nav aria-label="Workspace" className={styles.navigationRail}>
+            {destinations.map(({ id, label, icon }) => (
+              <Tooltip
+                key={id}
+                label={label}
+                position="right"
+                events={railTooltipEvents}
+                disabled={screen === id}
+              >
+                <ActionIcon
+                  className={styles.navigationButton}
+                  size={36}
+                  variant={screen === id ? 'light' : 'subtle'}
+                  aria-label={label}
+                  disabled={operation === 'prepare-patch'}
+                  aria-current={screen === id ? 'page' : undefined}
+                  value={id}
+                  onClick={selectScreen}
+                >
+                  {icon}
+                </ActionIcon>
+              </Tooltip>
+            ))}
+            <Tooltip label={supportLabel} position="right" events={railTooltipEvents}>
+              <ActionIcon
+                component="a"
+                className={styles.navigationButton}
+                href={supportURL}
+                variant="subtle"
+                size={36}
+                aria-label={supportLabel}
+                onClick={openSupport}
+              >
+                <BookOpenTextIcon size={21} weight="duotone" aria-hidden />
+              </ActionIcon>
+            </Tooltip>
+          </nav>
+          <Activity mode={screen === 'patches' ? 'visible' : 'hidden'}>
+            <BankFilePanel editor={patchEditor} openFile={handleOpenFile} />
+          </Activity>
+          <Activity mode={screen === 'device' ? 'visible' : 'hidden'}>
+            <DeviceSettingsPanel
+              bank={bank}
+              backupRevision={backupRevision}
+              draft={deviceDraft}
+              disabled={disabled}
+              opening={operation === 'file'}
+              pending={operation !== null}
+              openFile={handleOpenFile}
+              patchEditor={patchEditor}
+              onMemoryControlChange={editMemoryControl}
+              onMIDIMapChange={editMIDIMap}
+              onFieldChange={editDeviceField}
+              onEQChange={editDeviceEQ}
+            />
+          </Activity>
+        </div>
+        <div
+          className={styles.editorStatus}
+          data-loaded={Boolean(bank && !bank.readOnly) || undefined}
+        >
           <output aria-live="polite" aria-atomic="true">
             {operationStatus}
           </output>
@@ -290,7 +421,7 @@ export function DesktopShell() {
           <output>
             {deviceDirty
               ? 'Unsaved device settings'
-              : dirty && (screen !== 'patches' || !patchEditor.dirty)
+              : dirty
                 ? connected
                   ? 'Unwritten IR-200 edits'
                   : 'Unsaved backup edits'
@@ -298,7 +429,7 @@ export function DesktopShell() {
           </output>
           {recoveryPath ? (
             <Popover
-              position="bottom-end"
+              position="top-end"
               width={300}
               opened={recoveryOpened}
               onDismiss={closeRecovery}
@@ -328,51 +459,6 @@ export function DesktopShell() {
               </Popover.Dropdown>
             </Popover>
           ) : null}
-        </div>
-        <div className={styles.workspace}>
-          <nav aria-label="Workspace" className={styles.navigationRail}>
-            {destinations.map(({ id, label, Icon }) => (
-              <Tooltip
-                key={id}
-                label={label}
-                position="right"
-                events={railTooltipEvents}
-                disabled={screen === id}
-              >
-                <ActionIcon
-                  className={styles.navigationButton}
-                  size={36}
-                  variant={screen === id ? 'light' : 'subtle'}
-                  aria-label={label}
-                  disabled={operation === 'prepare-patch'}
-                  aria-current={screen === id ? 'page' : undefined}
-                  value={id}
-                  onClick={selectScreen}
-                >
-                  <Icon size={21} aria-hidden />
-                </ActionIcon>
-              </Tooltip>
-            ))}
-          </nav>
-          <Activity mode={screen === 'patches' ? 'visible' : 'hidden'}>
-            <BankFilePanel editor={patchEditor} openFile={handleOpenFile} />
-          </Activity>
-          <Activity mode={screen === 'device' ? 'visible' : 'hidden'}>
-            <DeviceSettingsPanel
-              bank={bank}
-              backupRevision={backupRevision}
-              draft={deviceDraft}
-              disabled={disabled}
-              opening={operation === 'file'}
-              pending={operation !== null}
-              openFile={handleOpenFile}
-              patchEditor={patchEditor}
-              onMemoryControlChange={editMemoryControl}
-              onMIDIMapChange={editMIDIMap}
-              onFieldChange={editDeviceField}
-              onEQChange={editDeviceEQ}
-            />
-          </Activity>
         </div>
       </AppShell.Main>
       <Modal

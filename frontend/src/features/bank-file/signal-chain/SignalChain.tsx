@@ -1,16 +1,17 @@
-import { type CSSProperties, type MouseEvent, type ReactNode, useCallback } from 'react';
-import { EqualizerIcon } from '@phosphor-icons/react/dist/csr/Equalizer';
+import { type CSSProperties, type MouseEvent, useCallback } from 'react';
 import { LinkSimpleIcon } from '@phosphor-icons/react/dist/csr/LinkSimple';
 import { SpeakerHifiIcon } from '@phosphor-icons/react/dist/csr/SpeakerHifi';
-import { WaveformIcon } from '@phosphor-icons/react/dist/csr/Waveform';
-import { WavesIcon } from '@phosphor-icons/react/dist/csr/Waves';
 import { WaveSineIcon } from '@phosphor-icons/react/dist/csr/WaveSine';
 import { VisuallyHidden } from '@mantine/core';
 import {
   Mode,
   ReverbType,
 } from '../../../../bindings/github.com/Dava96/bir-200-core/ambience/models';
-import { OutputMode } from '../../../../bindings/github.com/Dava96/bir-200-core/cabinet/models';
+import { Model } from '../../../../bindings/github.com/Dava96/bir-200-core/amp/models';
+import {
+  OutputMode,
+  Selection,
+} from '../../../../bindings/github.com/Dava96/bir-200-core/cabinet/models';
 import {
   Position,
   SignalMode,
@@ -21,6 +22,9 @@ import type {
   PatchView,
   Summary,
 } from '../../../../bindings/github.com/Dava96/bir-200/internal/bankfile';
+import { AmpFace } from '../amp/AmpFace';
+import { cabinetAppearance, type CabinetAppearance } from '../cabinet/cabinetDescriptions';
+import { CabinetFace } from '../cabinet/CabinetFace';
 import type { PatchSection } from '../patchEdits';
 import {
   describeLoop,
@@ -29,6 +33,7 @@ import {
   type Lanes,
   type LoopRoute,
 } from './EffectsLoopWiring';
+import { PedalFace } from './PedalFace';
 import { ambienceTypes, cabinetModes, choiceLabel, loopModes, loopPositions } from './SignalChoice';
 import styles from './SignalChain.module.css';
 
@@ -43,6 +48,7 @@ type Tile = SignalBlock & {
   shortLabel?: string;
   linked?: boolean;
   bypassed?: boolean;
+  cabinetFace?: CabinetAppearance;
   loopRoute?: LoopRoute;
   positionLabel?: string;
 };
@@ -60,14 +66,6 @@ type Props = {
   active: SignalBlock | null;
   draft: PatchEdit | undefined;
   onSelect: (block: SignalBlock) => void;
-};
-
-const icons: Record<Exclude<PatchSection, 'loop'>, ReactNode> = {
-  amp: <WaveSineIcon size={20} />,
-  noise: <WaveformIcon size={20} />,
-  cab: <SpeakerHifiIcon size={20} />,
-  eq: <EqualizerIcon size={20} />,
-  ambience: <WavesIcon size={20} />,
 };
 
 function lanes(channels: Channels | undefined): Lanes {
@@ -99,6 +97,7 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
           section: 'amp',
           label: 'Amp',
           detail: amp ? (choiceLabel(ampModels, amp.model) ?? 'Unknown model') : 'Unavailable',
+          bypassed: amp ? amp.model === Model.Thru : undefined,
         },
       ],
       input: 'single',
@@ -115,7 +114,7 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
               ? `Threshold ${noise.threshold}`
               : 'Off'
             : 'Unavailable',
-          bypassed: noise?.threshold === 0,
+          bypassed: noise ? noise.threshold === 0 : undefined,
         },
       ],
       input: 'single',
@@ -129,7 +128,7 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
         section: 'loop',
         label: 'Effects loop',
         detail: loop ? `${loopPosition} · ${loop.enabled ? loopMode : 'Off'}` : 'Unavailable',
-        bypassed: loop?.enabled === false,
+        bypassed: loop ? !loop.enabled : undefined,
         positionLabel: loopPosition,
         loopRoute:
           loop && route
@@ -154,15 +153,16 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
   stages.push({
     tiles: (cab?.linked ? [channels[0]] : channels).map((channel) => {
       const selection = cab?.[channel].selection;
+      const option = cabOptions?.find(({ value }) => value === selection);
       return {
         section: 'cab',
         channel,
         linked: cab?.linked,
+        cabinetFace: cabinetAppearance(option),
+        bypassed: selection === undefined ? undefined : selection === Selection.Thru,
         label: cab?.linked ? 'Cabinet A/B' : `Cabinet ${channel.toUpperCase()}`,
-        detail:
-          selection === undefined
-            ? 'Unavailable'
-            : (choiceLabel(cabOptions, selection) ?? 'IR unavailable'),
+        shortLabel: cab?.linked ? 'Cab A/B' : `Cab ${channel.toUpperCase()}`,
+        detail: selection === undefined ? 'Unavailable' : (option?.label ?? 'IR unavailable'),
       };
     }),
     input: 'dual',
@@ -183,7 +183,7 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
               : 'Parametric'
             : 'Off'
           : 'Unavailable',
-        bypassed: settings?.enabled === false,
+        bypassed: settings && !settings.enabled,
       };
     }),
     input: 'dual',
@@ -202,8 +202,9 @@ function routingStages(view: PatchView, { ampModels, cabOptions, signal }: Props
       section: 'ambience',
       channel,
       label: channel ? `Ambience ${channel.toUpperCase()}` : 'Ambience',
+      shortLabel: channel ? `Amb. ${channel.toUpperCase()}` : 'Amb.',
       detail: reverb,
-      bypassed: ambience?.type === ReverbType.Thru,
+      bypassed: ambience ? ambience.type === ReverbType.Thru : undefined,
     })),
     input: lanes(route?.AmbienceInput),
     output: 'dual',
@@ -217,16 +218,13 @@ const channelLabelStyles = Object.fromEntries(
   lanePositions.dual.map((lane) => [lane, { '--channel-y': `${lane}%` } as CSSProperties])
 );
 const allLanes = [...lanePositions.single, ...lanePositions.dual];
-const wireStyles = Object.fromEntries(
+const wirePaths = Object.fromEntries(
   allLanes.flatMap((start) =>
     allLanes.map((end) => [
       `${start}-${end}`,
-      {
-        '--wire-start': start <= end ? '0%' : '100%',
-        '--wire-end': start >= end ? '0%' : '100%',
-        '--wire-top': `${Math.min(start, end)}%`,
-        '--wire-height': `${Math.abs(start - end)}%`,
-      } as CSSProperties,
+      start === end
+        ? `M0 ${start} C22 ${start} 27 ${start - 9} 49 ${start} S78 ${start + 9} 100 ${end}`
+        : `M0 ${start} C43 ${start} 57 ${end} 100 ${end}`,
     ])
   )
 );
@@ -278,14 +276,19 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                   detail,
                   linked,
                   bypassed,
+                  cabinetFace,
                   loopRoute,
                   positionLabel,
                   ...block
                 }) => {
                   const isLoop = block.section === 'loop';
+                  const { section } = block;
+                  const pedal = section === 'noise' || section === 'eq' || section === 'ambience';
                   const dirty = Boolean(draft?.[block.section]);
                   const selected =
                     active?.section === block.section && active.channel === block.channel;
+                  const state =
+                    bypassed === undefined ? undefined : bypassed ? 'bypassed' : 'active';
                   return (
                     <button
                       key={block.channel ?? block.section}
@@ -294,9 +297,9 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                       aria-pressed={selected}
                       aria-controls="patch-inspector"
                       aria-describedby={loopRoute ? 'effects-loop-routing' : undefined}
-                      aria-label={`${isLoop ? 'Send/Return, effects loop' : label}, ${detail}${linked ? ', linked' : ''}${dirty ? ', unsaved changes' : ''}`}
-                      title={`${label} · ${detail}${linked ? ' · Linked' : ''}${dirty ? ' · Unsaved changes' : ''}`}
-                      data-bypassed={bypassed || undefined}
+                      aria-label={`${isLoop ? 'Send/Return, effects loop' : label}, ${detail}${state ? `, ${state}` : ''}${linked ? ', linked' : ''}${dirty ? ', unsaved changes' : ''}`}
+                      title={`${label} · ${detail}${state ? ` · ${state}` : ''}${linked ? ' · Linked' : ''}${dirty ? ' · Unsaved changes' : ''}`}
+                      data-signal-state={state}
                       data-section={block.section}
                       data-channel={block.channel}
                       onClick={selectBlock}
@@ -316,16 +319,27 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                             </span>
                             <span className={styles.loopPosition}>
                               {positionLabel}
-                              {loopRoute.direct && !bypassed ? ' · Direct mix' : ''}
+                              {loopRoute.direct && !bypassed ? (
+                                <span className={styles.loopDirectLabel}> · Dry mix</span>
+                              ) : null}
                             </span>
                           </span>
                         </>
                       ) : (
                         <>
-                          <span className={styles.blockIcon} aria-hidden="true">
-                            {block.section !== 'loop' ? icons[block.section] : null}
-                            {linked ? <LinkSimpleIcon size={13} /> : null}
-                          </span>
+                          {block.section === 'amp' && view.amp ? (
+                            <AmpFace model={view.amp.model} />
+                          ) : null}
+                          {cabinetFace ? <CabinetFace appearance={cabinetFace} /> : null}
+                          {pedal ? (
+                            <PedalFace effect={section} />
+                          ) : (
+                            <span className={styles.blockIcon} aria-hidden="true">
+                              {section === 'amp' ? <WaveSineIcon size={20} /> : null}
+                              {section === 'cab' ? <SpeakerHifiIcon size={20} /> : null}
+                              {linked ? <LinkSimpleIcon size={13} /> : null}
+                            </span>
+                          )}
                           <span className={styles.blockTitle}>
                             <span className={shortLabel ? styles.fullTitle : undefined}>
                               {label}
@@ -334,7 +348,9 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                               <span className={styles.shortTitle}>{shortLabel}</span>
                             ) : null}
                           </span>
-                          <span className={styles.blockDetail}>{detail}</span>
+                          <span className={styles.blockDetail}>
+                            {bypassed ? 'Bypassed' : detail}
+                          </span>
                         </>
                       )}
                       {dirty ? (
@@ -363,9 +379,16 @@ export function SignalChain({ view, options, active, draft, onSelect }: Props) {
                     ? [...wires(output, 'single', 'first'), ...wires('single', next.input, 'last')]
                     : wires(output, next.input)
                   ).map(([start, end, part]) => (
-                    <span className={styles.wireSegment} data-part={part} key={`${start}-${end}`}>
-                      <span className={styles.wire} style={wireStyles[`${start}-${end}`]} />
-                    </span>
+                    <svg
+                      className={styles.wireSegment}
+                      data-part={part}
+                      key={`${start}-${end}`}
+                      viewBox="0 0 100 100"
+                      preserveAspectRatio="none"
+                      focusable="false"
+                    >
+                      <path d={wirePaths[`${start}-${end}`]} vectorEffect="non-scaling-stroke" />
+                    </svg>
                   ))}
                 </div>
               ) : null}
