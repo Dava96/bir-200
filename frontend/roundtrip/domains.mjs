@@ -45,7 +45,7 @@ function channel(side, fields) {
 
 export const domains = {
   amp: {
-    section: 'Amp,',
+    section: 'amp',
     numericDraft: 'Gain',
     fields: [
       choices('model', 'Amp model', ampModels),
@@ -60,12 +60,12 @@ export const domains = {
     ],
   },
   noise: {
-    section: 'Noise Suppressor,',
+    section: 'noise',
     numericDraft: 'Release',
     fields: [level('threshold', 'Threshold'), level('release', 'Release')],
   },
   loop: {
-    section: 'Send/Return,',
+    section: 'loop',
     fields: [
       flag('enabled', 'Effects loop'),
       choices('position', 'Position', ['Pre Cab', 'Post EQ']),
@@ -81,8 +81,7 @@ export const domains = {
     ],
   },
   cabinet: {
-    section: 'Cabinet A',
-    channelSection: 'Cabinet',
+    section: 'cab',
     link: 'Cabinet A/B Link',
     fields: [
       choices('outputMode', 'Output mode', ['Mono Mix', 'Stereo']),
@@ -101,8 +100,7 @@ export const domains = {
     ),
   },
   eq: {
-    section: 'EQ A',
-    channelSection: 'EQ',
+    section: 'eq',
     link: 'EQ A/B Link',
     channels: ['a', 'b'].map((side) => channel(side, [flag('enabled', 'Equalizer')])),
     modes: [
@@ -131,7 +129,7 @@ export const domains = {
     ],
   },
   ambience: {
-    section: 'Ambience',
+    section: 'ambience',
     fields: [
       choices('mode', 'Mode', ['Stereo', 'Dual Mono']),
       choices('type', 'Type', ['Thru', 'Room', 'Studio', 'Hall']),
