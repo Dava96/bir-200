@@ -24,7 +24,14 @@ const editableSections = ['amp', 'cab', 'noise', 'loop', 'eq', 'ambience'] as co
 
 function matchShape(value: unknown, example: unknown): boolean {
   if (example === null) return value === null;
-  if (typeof example === 'object' && typeof value === 'object' && value !== null) {
+  if (typeof example === 'object') {
+    if (
+      value === null ||
+      typeof value !== 'object' ||
+      Array.isArray(value) !== Array.isArray(example)
+    ) {
+      return false;
+    }
     const fields = Object.keys(example);
     const values = value as Record<string, unknown>;
     return (
