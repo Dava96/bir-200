@@ -48,7 +48,13 @@ export function BoundedNumberInput({
   const errorId = useId();
   const invalid = current?.invalid;
   const errorProps = useMemo(() => ({ id: errorId, role: 'alert' }), [errorId]);
-  const describedBy = invalid && descriptionId ? `${descriptionId} ${errorId}` : descriptionId;
+  const attributes = useMemo(
+    () =>
+      descriptionId
+        ? { input: { 'aria-describedby': invalid ? `${descriptionId} ${errorId}` : descriptionId } }
+        : undefined,
+    [descriptionId, errorId, invalid]
+  );
   const range = `${min.toFixed(decimalScale)}–${max.toFixed(decimalScale)}`;
   const message =
     step === 1 && decimalScale === 0
@@ -105,7 +111,7 @@ export function BoundedNumberInput({
   return (
     <NumberInput
       {...inputProps}
-      {...(describedBy ? { 'aria-describedby': describedBy } : {})}
+      attributes={attributes}
       ref={input}
       data-commit-on-blur
       className={styles.root}
