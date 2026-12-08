@@ -258,7 +258,7 @@ export function DesktopShell() {
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item onClick={revealBackup} leftSection={openIcon}>
-                Show in File Explorer
+                Reveal backup file
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>

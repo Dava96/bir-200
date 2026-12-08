@@ -124,11 +124,7 @@ export function ParameterInput({
     [descriptionId]
   );
   return (
-    <div
-      className="parameter"
-      role={description ? 'group' : undefined}
-      aria-describedby={descriptionId}
-    >
+    <div className="parameter">
       <div className="parameter-label">{label}</div>
       <div className="parameter-controls" data-knob={knob || undefined}>
         {knob ? (
@@ -158,6 +154,7 @@ export function ParameterInput({
         )}
         <BoundedNumberInput
           aria-label={`${label} value`}
+          aria-describedby={descriptionId}
           min={min}
           max={max}
           size="xs"
