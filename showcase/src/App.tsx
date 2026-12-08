@@ -61,8 +61,8 @@ export function App() {
                 controls
                 playsInline
                 preload="none"
-                width={1280}
-                height={720}
+                width={1920}
+                height={1080}
                 poster={media('editorial-poster.webp')}
                 aria-label="BIR-200 Editor and BOSS IR Loader editorial comparison"
               >
