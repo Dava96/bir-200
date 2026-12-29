@@ -63,7 +63,7 @@ To share several patches, open an `.alb` backup or connect the IR-200 and choose
 
 ## Build from source
 
-Install Go 1.27.4 or later, Node.js 24 with npm, and the native requirements for Wails v3. On Windows, add the Go binary directory and a MinGW-w64 C and C++ toolchain to `PATH`. The USB MIDI driver needs `cgo`. [Wails prerequisites](https://v3.wails.io/getting-started/installation/)
+Install Go 1.27.5 or later, Node.js 24 with npm, and the native requirements for Wails v3. On Windows, add the Go binary directory and a MinGW-w64 C and C++ toolchain to `PATH`. The USB MIDI driver needs `cgo`. [Wails prerequisites](https://v3.wails.io/getting-started/installation/)
 
 From the repository root, run the following commands. The first line uses PowerShell syntax. On macOS, use `export CGO_ENABLED=1` instead.
 
