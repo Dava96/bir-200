@@ -61,7 +61,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          # Keep release and manual packaging on the original image.
+          - runner: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && 'macos-26' || 'macos-15' }}
             arch: arm64
           - runner: macos-15-intel
             arch: amd64
@@ -81,12 +82,14 @@ jobs:
         if: needs.scope.outputs.build != 'false'
         with:
           go-version-file: go.mod
-          cache: false
+          cache: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
 
       - uses: actions/setup-node@v7.1.0
         if: needs.scope.outputs.build != 'false'
         with:
           node-version: '24'
+          cache: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && 'npm' || '' }}
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Install build tools
         if: needs.scope.outputs.build != 'false'
