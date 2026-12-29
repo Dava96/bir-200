@@ -1,6 +1,6 @@
 module github.com/Dava96/bir-200
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/Dava96/bir-200-core v1.0.1-0.20261202220126-5a5b1f9ea4b5

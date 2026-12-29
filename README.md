@@ -63,7 +63,7 @@ To share several patches, open an `.alb` backup or connect the IR-200 and choose
 
 ## Build from source
 
-Install Go 1.27.4 or later, Node.js 24 with npm, and the native requirements for Wails v3. On Windows, add the Go binary directory and a MinGW-w64 C and C++ toolchain to `PATH`. The USB MIDI driver needs `cgo`. [Wails prerequisites](https://v3.wails.io/getting-started/installation/)
+Install Go 1.27.5 or later, Node.js 24 with npm, and the native requirements for Wails v3. On Windows, add the Go binary directory and a MinGW-w64 C and C++ toolchain to `PATH`. The USB MIDI driver needs `cgo`. [Wails prerequisites](https://v3.wails.io/getting-started/installation/)
 
 From the repository root, run the following commands. The first line uses PowerShell syntax. On macOS, use `export CGO_ENABLED=1` instead.
 
@@ -108,6 +108,6 @@ Run hardware tests locally on Windows with WebView2, the BOSS MIDI driver, and `
 
 ## CI and releases
 
-GitHub Actions builds Windows x64 and macOS apps for Apple silicon and Intel on pull requests and pushes to `main`. Open a successful build run to download its artifact. Checks also cover documentation, frontend code, Go, dependencies, and two native WebView2 campaigns with Bombadil. The ALB workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full matrix. To run the ALB workflow on demand, choose a profile and optionally specify a different Core revision in **Actions**. [GitHub Actions](https://github.com/Dava96/bir-200/actions)
+GitHub Actions builds Windows x64 on pull requests and pushes to `main`. Desktop changes also build macOS apps for Apple silicon and Intel. Changes limited to the showcase, Windows resources, or documentation skip both macOS builds. New commits cancel outdated checks on the same branch or pull request. Open a successful build run to download its artifact. Checks also cover documentation, frontend code, Go, dependencies, and two native WebView2 campaigns with Bombadil. The ALB workflow runs smoke tests on pull requests and before publishing a release. Pushes to `main` run the full profile. All seven domains share one Windows build. To run the ALB workflow on demand, choose a profile and optionally specify a different Core revision in **Actions**. [GitHub Actions](https://github.com/Dava96/bir-200/actions)
 
 GitHub release publication requires `BIR200_BUILD_ENABLED` to be `true`. Pushing a version tag such as `v0.1.0` publishes the Windows executable, both macOS app archives, and generated release notes after the builds and checks pass.

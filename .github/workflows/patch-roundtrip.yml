@@ -20,18 +20,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bir-200-patch-roundtrip-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
+
 jobs:
   roundtrip:
-    name: ALB save and reopen (${{ matrix.domain }})
+    name: Run all ALB domains
     runs-on: windows-2025
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        domain: [amp, noise, loop, cabinet, eq, ambience, device-settings]
+    timeout-minutes: 60
+    outputs:
+      verified: ${{ steps.suite.outputs.verified }}
     env:
       CGO_ENABLED: '1'
-      BIR200_TEST_DOMAIN: ${{ matrix.domain }}
+      BIR200_TEST_DOMAIN: all
       BIR200_TEST_PROFILE: ${{ inputs.profile || (github.event_name == 'push' && github.ref_type == 'branch' && 'full' || 'smoke') }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -40,10 +42,12 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: false
+          cache: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch') }}
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
+          cache: ${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch')) && 'npm' || '' }}
+          cache-dependency-path: frontend/package-lock.json
 
       - name: Find the pinned Core source
         if: inputs.core_ref == ''
@@ -80,4 +84,26 @@ jobs:
           npm --prefix frontend ci
 
       - name: Save and reopen ALB backups in BIR-200
+        id: suite
         run: wails3 task test:roundtrip
+
+  # Branch protection expects one status per domain. Report each result from
+  # the same Windows suite, without installing or building seven times.
+  domain:
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    needs: roundtrip
+    name: ALB save and reopen (${{ matrix.domain }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [amp, noise, loop, cabinet, eq, ambience, device-settings]
+    steps:
+      - name: Require a verified round trip
+        env:
+          SUITE: ${{ needs.roundtrip.result }}
+          VERIFIED: ${{ contains(fromJSON(needs.roundtrip.outputs.verified || '[]'), matrix.domain) }}
+        run: |
+          test "$SUITE" = success
+          test "$VERIFIED" = true
